@@ -4,13 +4,18 @@
 
 ![Stem Splitter Screenshot](screenshot.png)
 
+
 ## Download & Quick Start
 
-Pre-built `.deb` packages for **Linux (x86_64)** and **Raspberry Pi (ARM64)** are available on the [Releases](https://github.com/ptagliav/stem_splitter/releases) page:
+Pre-built packages and binaries for **Linux**, **Raspberry Pi**, **Windows**, and **macOS** are available on the [Releases](https://github.com) page:
 
-```bash
-sudo apt install ./stem-splitter-*.deb
-```
+* **Linux / Raspberry Pi (`.deb`):** Download `stem-splitter-linux-amd64.deb` or `stem-splitter-raspberry-pi-arm64.deb` and run:
+  ```bash
+  sudo apt install ./stem-splitter-*.deb
+  ```
+* **Windows:** Download `stem-splitter-windows-x86_64.zip`, extract it, and run `gui_splitter.exe`.
+* **macOS:** Download `stem-splitter-macos.tar.gz`, extract it, and run `./gui_splitter` (requires `gtk+3`, `libsndfile`, `sound-touch`, `onnxruntime`, and `ffmpeg` via Homebrew).
+
 
 ## AI Model Setup
 
