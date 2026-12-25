@@ -21,13 +21,13 @@ GTK_LIBS   = $(shell pkg-config --libs gtk+-3.0)
 ifeq ($(OS),Windows_NT)
     EXT = .exe
     GUI_LDFLAGS = -mwindows -lsndfile -lSoundTouch -lm
-    ORT_INC = -I./ort/include
-    ORT_LIB = -L./ort/lib -lonnxruntime
+    ORT_INC = -I/ucrt64/include/onnxruntime -I./ort/include
+    ORT_LIB = -L/ucrt64/lib -L./ort/lib -lonnxruntime
 else ifeq ($(UNAME_S),Darwin)
     EXT =
     GUI_LDFLAGS = -lsndfile -lSoundTouch -lpthread -lm
-    ORT_INC = -I/usr/local/include
-    ORT_LIB = -L/usr/local/lib -lonnxruntime -Wl,-rpath,@executable_path
+    ORT_INC = -I/opt/homebrew/include/onnxruntime -I/usr/local/include/onnxruntime -I/opt/homebrew/include -I/usr/local/include
+    ORT_LIB = -L/opt/homebrew/lib -L/usr/local/lib -lonnxruntime -Wl,-rpath,@executable_path
 else
     EXT =
     GUI_LDFLAGS = -lsndfile -lSoundTouch -ldl -lpthread -lm
