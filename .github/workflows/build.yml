@@ -1,129 +1,131 @@
-name: Linux & Raspberry Pi Build
+name: Cross-Platform Build
 
 on:
   push:
     branches: [ "main", "master" ]
     tags: [ "v*" ]
-  pull_request:
-    branches: [ "main", "master" ]
   workflow_dispatch:
 
 jobs:
   build-linux:
-    name: Build Linux (Ubuntu x86_64)
+    name: Build Linux (x86_64)
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v6
-
-      - name: Install dependencies & ONNX Runtime
+      - uses: actions/checkout@v6
+      - name: Install dependencies
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential pkg-config libgtk-3-dev libpulse-dev libsndfile1-dev libsoundtouch-dev
+          sudo apt-get update && sudo apt-get install -y build-essential pkg-config libgtk-3-dev libsndfile1-dev libsoundtouch-dev
           gh release download v1.20.1 -R microsoft/onnxruntime -p "onnxruntime-linux-x64-1.20.1.tgz" -O ort.tgz
           tar -xzf ort.tgz
           sudo cp -r onnxruntime-linux-x64-1.20.1/include/* /usr/local/include/
-          sudo cp -r onnxruntime-linux-x64-1.20.1/lib/* /usr/local/lib/
-          sudo ldconfig
-
-      - name: Compile
-        run: make
-
-      - name: Build .deb package (amd64)
+          sudo cp -r onnxruntime-linux-x64-1.20.1/lib/* /usr/local/lib/ && sudo ldconfig
+      - run: make
+      - name: Package .deb
         run: |
-          VERSION=${GITHUB_REF_NAME#v}
-          [[ "$VERSION" =~ ^[0-9] ]] || VERSION="1.0.0"
+          VER=${GITHUB_REF_NAME#v}; [[ "$VER" =~ ^[0-9] ]] || VER="1.0.0"
           mkdir -p pkg/DEBIAN pkg/usr/bin pkg/usr/lib pkg/usr/share/applications
-          cp stem_splitter pkg/usr/bin/stem_splitter
-          cp gui_splitter pkg/usr/bin/gui_splitter
-          chmod 755 pkg/usr/bin/stem_splitter pkg/usr/bin/gui_splitter
+          cp stem_splitter gui_splitter pkg/usr/bin/ && chmod 755 pkg/usr/bin/*
           cp -P onnxruntime-linux-x64-1.20.1/lib/libonnxruntime.so* pkg/usr/lib/
-          cp stem_splitter.desktop pkg/usr/share/applications/stem_splitter.desktop
-          cat <<EOF > pkg/DEBIAN/control
-          Package: stem-splitter
-          Version: $VERSION
-          Section: sound
-          Priority: optional
-          Architecture: amd64
-          Depends: libgtk-3-0t64 | libgtk-3-0, libpulse0, libsndfile1, libsoundtouch1, ffmpeg
-          Maintainer: ptagliav
-          Description: 4-Stem AI Audio Splitter & Bass Practice Deck
-          EOF
+          cp stem_splitter.desktop pkg/usr/share/applications/
+          printf "Package: stem-splitter\nVersion: %s\nSection: sound\nPriority: optional\nArchitecture: amd64\nDepends: libgtk-3-0t64 | libgtk-3-0, libsndfile1, libsoundtouch1, ffmpeg\nMaintainer: ptagliav\nDescription: 4-Stem AI Audio Splitter\n" "$VER" > pkg/DEBIAN/control
           dpkg-deb --root-owner-group --build pkg stem-splitter-linux-amd64.deb
-
-      - name: Upload Linux artifact
-        uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7
         with:
-          name: stem-splitter-linux-amd64
+          name: linux-amd64
           path: stem-splitter-linux-amd64.deb
 
   build-raspberry-pi:
     name: Build Raspberry Pi (ARM64)
     runs-on: ubuntu-24.04-arm
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v6
-
-      - name: Install dependencies & ONNX Runtime
+      - uses: actions/checkout@v6
+      - name: Install dependencies
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential pkg-config libgtk-3-dev libpulse-dev libsndfile1-dev libsoundtouch-dev
+          sudo apt-get update && sudo apt-get install -y build-essential pkg-config libgtk-3-dev libsndfile1-dev libsoundtouch-dev
           gh release download v1.20.1 -R microsoft/onnxruntime -p "onnxruntime-linux-aarch64-1.20.1.tgz" -O ort.tgz
           tar -xzf ort.tgz
           sudo cp -r onnxruntime-linux-aarch64-1.20.1/include/* /usr/local/include/
-          sudo cp -r onnxruntime-linux-aarch64-1.20.1/lib/* /usr/local/lib/
-          sudo ldconfig
-
-      - name: Compile
-        run: make
-
-      - name: Build .deb package (arm64)
+          sudo cp -r onnxruntime-linux-aarch64-1.20.1/lib/* /usr/local/lib/ && sudo ldconfig
+      - run: make
+      - name: Package .deb
         run: |
-          VERSION=${GITHUB_REF_NAME#v}
-          [[ "$VERSION" =~ ^[0-9] ]] || VERSION="1.0.0"
+          VER=${GITHUB_REF_NAME#v}; [[ "$VER" =~ ^[0-9] ]] || VER="1.0.0"
           mkdir -p pkg/DEBIAN pkg/usr/bin pkg/usr/lib pkg/usr/share/applications
-          cp stem_splitter pkg/usr/bin/stem_splitter
-          cp gui_splitter pkg/usr/bin/gui_splitter
-          chmod 755 pkg/usr/bin/stem_splitter pkg/usr/bin/gui_splitter
+          cp stem_splitter gui_splitter pkg/usr/bin/ && chmod 755 pkg/usr/bin/*
           cp -P onnxruntime-linux-aarch64-1.20.1/lib/libonnxruntime.so* pkg/usr/lib/
-          cp stem_splitter.desktop pkg/usr/share/applications/stem_splitter.desktop
-          cat <<EOF > pkg/DEBIAN/control
-          Package: stem-splitter
-          Version: $VERSION
-          Section: sound
-          Priority: optional
-          Architecture: arm64
-          Depends: libgtk-3-0t64 | libgtk-3-0, libpulse0, libsndfile1, libsoundtouch1, ffmpeg
-          Maintainer: ptagliav
-          Description: 4-Stem AI Audio Splitter & Bass Practice Deck
-          EOF
+          cp stem_splitter.desktop pkg/usr/share/applications/
+          printf "Package: stem-splitter\nVersion: %s\nSection: sound\nPriority: optional\nArchitecture: arm64\nDepends: libgtk-3-0t64 | libgtk-3-0, libsndfile1, libsoundtouch1, ffmpeg\nMaintainer: ptagliav\nDescription: 4-Stem AI Audio Splitter\n" "$VER" > pkg/DEBIAN/control
           dpkg-deb --root-owner-group --build pkg stem-splitter-raspberry-pi-arm64.deb
-
-      - name: Upload Raspberry Pi artifact
-        uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7
         with:
-          name: stem-splitter-raspberry-pi-arm64
+          name: rpi-arm64
           path: stem-splitter-raspberry-pi-arm64.deb
+  build-windows:
+    name: Build Windows (x86_64)
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-gtk3
+            mingw-w64-ucrt-x86_64-libsndfile
+            mingw-w64-ucrt-x86_64-soundtouch
+            mingw-w64-ucrt-x86_64-onnxruntime
+            make
+      - run: make
+      - name: Package Windows
+        run: |
+          mkdir -p win_pkg
+          cp stem_splitter.exe gui_splitter.exe win_pkg/
+          cp /ucrt64/bin/onnxruntime*.dll win_pkg/ 2>/dev/null || true
+          tar -a -c -f stem-splitter-windows-x86_64.zip -C win_pkg .
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-x86_64
+          path: stem-splitter-windows-x86_64.zip
+
+  build-macos:
+    name: Build macOS
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install dependencies
+        run: brew install gtk+3 libsndfile sound-touch onnxruntime pkg-config
+      - run: make
+      - name: Package macOS
+        run: |
+          mkdir -p mac_pkg
+          cp stem_splitter gui_splitter mac_pkg/
+          tar -czf stem-splitter-macos.tar.gz -C mac_pkg .
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos
+          path: stem-splitter-macos.tar.gz
 
   release:
     name: Create Release
-    needs: [build-linux, build-raspberry-pi]
+    needs: [build-linux, build-raspberry-pi, build-windows, build-macos]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - name: Scarica tutti gli artifacts compilati
-        uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@v8
         with:
           path: artifacts
-
-      - name: Pubblica GitHub Release
-        uses: softprops/action-gh-release@v3
+      - uses: softprops/action-gh-release@v3
         with:
           files: artifacts/**/*
           generate_release_notes: true
