@@ -1,0 +1,8 @@
+onnx_out/
+*.o
+stem_splitter
+gui_splitter
+stem_splitter.exe
+gui_splitter.exe
+.clang-format
+NOTE.txt
