@@ -8,8 +8,12 @@ ifeq ($(UNAME_M),aarch64)
     CPU_FLAGS = -mcpu=cortex-a76
 endif
 
-CFLAGS   = -O2 -g $(CPU_FLAGS) -Wall
-CXXFLAGS = -O2 -g $(CPU_FLAGS) -Wall
+ifeq ($(UNAME_S),Darwin)
+    EXTRA_INC = -I/opt/homebrew/include -I/usr/local/include
+endif
+
+CFLAGS   = -O2 -g $(CPU_FLAGS) $(EXTRA_INC) -Wall
+CXXFLAGS = -O2 -g $(CPU_FLAGS) $(EXTRA_INC) -Wall
 
 PREFIX  ?= $(HOME)/.local
 BINDIR   = $(PREFIX)/bin
@@ -25,8 +29,8 @@ ifeq ($(OS),Windows_NT)
     ORT_LIB = -L/ucrt64/lib -L./ort/lib -lonnxruntime
 else ifeq ($(UNAME_S),Darwin)
     EXT =
-    GUI_LDFLAGS = -lsndfile -lSoundTouch -lpthread -lm
-    ORT_INC = -I/opt/homebrew/include/onnxruntime -I/usr/local/include/onnxruntime -I/opt/homebrew/include -I/usr/local/include
+    GUI_LDFLAGS = -L/opt/homebrew/lib -L/usr/local/lib -lsndfile -lSoundTouch -lpthread -lm
+    ORT_INC = -I/opt/homebrew/include/onnxruntime -I/usr/local/include/onnxruntime
     ORT_LIB = -L/opt/homebrew/lib -L/usr/local/lib -lonnxruntime -Wl,-rpath,@executable_path
 else
     EXT =
