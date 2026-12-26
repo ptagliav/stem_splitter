@@ -7,7 +7,7 @@
 
 ## Download & Quick Start
 
-Pre-built packages and binaries for **Linux**, **Raspberry Pi**, **Windows**, and **macOS** are available on the [Releases](https://github.com) page:
+Pre-built packages and binaries for **Linux**, **Raspberry Pi**, **Windows**, and **macOS** are available on the [Releases](https://github.com/ptagliav/stem_splitter/releases) page:
 
 * **Linux / Raspberry Pi (`.deb`):** Download `stem-splitter-linux-amd64.deb` or `stem-splitter-raspberry-pi-arm64.deb` and run:
   ```bash
