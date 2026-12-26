@@ -18,6 +18,7 @@ CXXFLAGS = -O2 -g $(CPU_FLAGS) $(EXTRA_INC) -Wall
 PREFIX  ?= $(HOME)/.local
 BINDIR   = $(PREFIX)/bin
 APPDIR   = $(PREFIX)/share/applications
+ICONDIR  = $(PREFIX)/share/icons/hicolor/256x256/apps
 
 GTK_CFLAGS = $(shell pkg-config --cflags gtk+-3.0)
 GTK_LIBS   = $(shell pkg-config --libs gtk+-3.0)
@@ -65,14 +66,19 @@ $(GUI_BIN): $(C_OBJS) dsp_stretch.o
 	$(CXX) $(C_OBJS) dsp_stretch.o -o $(GUI_BIN) $(GTK_LIBS) $(GUI_LDFLAGS)
 
 install: all
-	mkdir -p $(BINDIR) $(APPDIR)
+	mkdir -p $(BINDIR) $(APPDIR) $(ICONDIR)
 	install -m 755 $(CLI_BIN) $(BINDIR)/$(CLI_BIN)
 	install -m 755 $(GUI_BIN) $(BINDIR)/$(GUI_BIN)
+	install -m 644 stem_splitter.png $(ICONDIR)/stem_splitter.png
 	install -m 644 stem_splitter.desktop $(APPDIR)/stem_splitter.desktop
+	-gtk-update-icon-cache -f -t $(PREFIX)/share/icons/hicolor 2>/dev/null || true
 	-update-desktop-database $(APPDIR) 2>/dev/null || true
 
 uninstall:
-	rm -f $(BINDIR)/$(CLI_BIN) $(BINDIR)/$(GUI_BIN) $(APPDIR)/stem_splitter.desktop
+	rm -f $(BINDIR)/$(CLI_BIN) $(BINDIR)/$(GUI_BIN) $(APPDIR)/stem_splitter.desktop $(ICONDIR)/stem_splitter.png
+	-gtk-update-icon-cache -f -t $(PREFIX)/share/icons/hicolor 2>/dev/null || true
+	-update-desktop-database $(APPDIR) 2>/dev/null || true
+
 
 clean:
 	rm -f stem_splitter gui_splitter stem_splitter.exe gui_splitter.exe *.o

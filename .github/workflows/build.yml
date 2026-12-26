@@ -25,17 +25,17 @@ jobs:
       - name: Package .deb
         run: |
           VER=${GITHUB_REF_NAME#v}; [[ "$VER" =~ ^[0-9] ]] || VER="1.0.0"
-          mkdir -p pkg/DEBIAN pkg/usr/bin pkg/usr/lib pkg/usr/share/applications
+          mkdir -p pkg/DEBIAN pkg/usr/bin pkg/usr/lib pkg/usr/share/applications pkg/usr/share/icons/hicolor/256x256/apps
           cp stem_splitter gui_splitter pkg/usr/bin/ && chmod 755 pkg/usr/bin/*
           cp -P onnxruntime-linux-x64-1.20.1/lib/libonnxruntime.so* pkg/usr/lib/
           cp stem_splitter.desktop pkg/usr/share/applications/
+          cp stem_splitter.png pkg/usr/share/icons/hicolor/256x256/apps/
           printf "Package: stem-splitter\nVersion: %s\nSection: sound\nPriority: optional\nArchitecture: amd64\nDepends: libgtk-3-0t64 | libgtk-3-0, libsndfile1, libsoundtouch1, ffmpeg\nMaintainer: ptagliav\nDescription: 4-Stem AI Audio Splitter\n" "$VER" > pkg/DEBIAN/control
           dpkg-deb --root-owner-group --build pkg stem-splitter-linux-amd64.deb
       - uses: actions/upload-artifact@v7
         with:
           name: linux-amd64
           path: stem-splitter-linux-amd64.deb
-
   build-raspberry-pi:
     name: Build Raspberry Pi (ARM64)
     runs-on: ubuntu-24.04-arm
@@ -54,10 +54,11 @@ jobs:
       - name: Package .deb
         run: |
           VER=${GITHUB_REF_NAME#v}; [[ "$VER" =~ ^[0-9] ]] || VER="1.0.0"
-          mkdir -p pkg/DEBIAN pkg/usr/bin pkg/usr/lib pkg/usr/share/applications
+          mkdir -p pkg/DEBIAN pkg/usr/bin pkg/usr/lib pkg/usr/share/applications pkg/usr/share/icons/hicolor/256x256/apps
           cp stem_splitter gui_splitter pkg/usr/bin/ && chmod 755 pkg/usr/bin/*
           cp -P onnxruntime-linux-aarch64-1.20.1/lib/libonnxruntime.so* pkg/usr/lib/
           cp stem_splitter.desktop pkg/usr/share/applications/
+          cp stem_splitter.png pkg/usr/share/icons/hicolor/256x256/apps/
           printf "Package: stem-splitter\nVersion: %s\nSection: sound\nPriority: optional\nArchitecture: arm64\nDepends: libgtk-3-0t64 | libgtk-3-0, libsndfile1, libsoundtouch1, ffmpeg\nMaintainer: ptagliav\nDescription: 4-Stem AI Audio Splitter\n" "$VER" > pkg/DEBIAN/control
           dpkg-deb --root-owner-group --build pkg stem-splitter-raspberry-pi-arm64.deb
       - uses: actions/upload-artifact@v7
