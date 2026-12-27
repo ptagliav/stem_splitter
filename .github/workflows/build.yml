@@ -92,21 +92,29 @@ jobs:
       - run: make
       - name: Package Windows (Standalone Bundle)
         run: |
+          export PATH="/ucrt64/bin:$PATH"
           mkdir -p win_pkg/onnx_out win_pkg/share/glib-2.0/schemas win_pkg/share/icons win_pkg/lib
           cp stem_splitter.exe gui_splitter.exe /ucrt64/bin/ffmpeg.exe win_pkg/
-          cp /ucrt64/bin/onnxruntime*.dll /ucrt64/bin/libabsl*.dll win_pkg/ 2>/dev/null || true
-          ls -la win_pkg/libabsl* || true
+          cp /ucrt64/bin/onnxruntime*.dll /ucrt64/bin/*absl*.dll /ucrt64/bin/*protobuf*.dll /ucrt64/bin/*onnx*.dll win_pkg/ 2>/dev/null || true
 
-
-          # Copia ricorsivamente tutte le DLL UCRT64 richieste dagli eseguibili e dalle DLL
-          ldd win_pkg/*.exe win_pkg/*.dll | grep '/ucrt64/bin/' | awk '{print $3}' | sort -u | xargs -r cp -t win_pkg/
-          ldd win_pkg/*.exe win_pkg/*.dll | grep '/ucrt64/bin/' | awk '{print $3}' | sort -u | xargs -r cp -t win_pkg/
+          # Copia ricorsivamente tutte le DLL UCRT64 (sia /ucrt64/bin sia C:/.../ucrt64/bin)
+          for pass in 1 2 3; do
+            ldd win_pkg/*.exe win_pkg/*.dll 2>/dev/null \
+              | awk '/=>/ {print $3}' \
+              | grep -i 'ucrt64/bin/' \
+              | sort -u \
+              | xargs -r cp -u -t win_pkg/
+          done
 
           # Risorse runtime essenziali per GTK3 su Windows (schemi, loader immagini, icone)
           cp /ucrt64/share/glib-2.0/schemas/*.xml win_pkg/share/glib-2.0/schemas/ 2>/dev/null || true
           glib-compile-schemas win_pkg/share/glib-2.0/schemas/
           cp -r /ucrt64/lib/gdk-pixbuf-2.0 win_pkg/lib/
-          ldd win_pkg/lib/gdk-pixbuf-2.0/2.10.0/loaders/*.dll 2>/dev/null | grep '/ucrt64/bin/' | awk '{print $3}' | sort -u | xargs -r cp -t win_pkg/
+          ldd win_pkg/lib/gdk-pixbuf-2.0/2.10.0/loaders/*.dll 2>/dev/null \
+            | awk '/=>/ {print $3}' \
+            | grep -i 'ucrt64/bin/' \
+            | sort -u \
+            | xargs -r cp -u -t win_pkg/
           cp -r /ucrt64/share/icons/Adwaita win_pkg/share/icons/ 2>/dev/null || true
           cp -r /ucrt64/share/icons/hicolor win_pkg/share/icons/ 2>/dev/null || true
 
