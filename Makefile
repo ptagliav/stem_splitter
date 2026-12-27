@@ -49,7 +49,7 @@ C_SRCS = gui.c dialogs_ui.c split_dlg.c deck_ui.c pitch_ui.c chord_grid_ui.c \
          lyrics_sync_ui.c lrc_engine.c lyrics_ui.c lyrics_net.c \
          bass_pitch.c bass_score.c bass_score_ui.c bass_glyphs.c bass_draw.c bass_pdf.c bass_mxml.c \
          mixer_ui.c player.c stem_store.c metro_gen.c library.c \
-         analyzer_bpm.c analyzer_key.c state.c exporter.c
+         analyzer_bpm.c analyzer_key.c state.c exporter.c models_ui.c updater.c
 
 C_OBJS = $(C_SRCS:.c=.o)
 

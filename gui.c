@@ -6,8 +6,10 @@
 #include "library.h"
 #include "lyrics_ui.h"
 #include "mixer_ui.h"
+#include "models_ui.h"
 #include "player.h"
 #include "state.h"
+#include "updater.h"
 #include <gtk/gtk.h>
 
 static GtkWidget *main_win, *status_lbl;
@@ -34,6 +36,15 @@ static gboolean on_startup_restore(gpointer data) {
   chord_grid_load_song(restored);
   lyrics_load_song(restored);
   bass_score_analyze();
+
+  // Controllo silenzioso aggiornamenti dell'app all'avvio
+  updater_check_app_async(true);
+
+  // Se non c'è ancora alcun modello AI scaricato in onnx_out/, apri subito la
+  // finestra di download
+  if (!models_ui_has_core_models()) {
+    models_ui_show();
+  }
   return G_SOURCE_REMOVE;
 }
 
@@ -63,6 +74,10 @@ static void on_open_lib(GtkMenuItem *m, gpointer d) { dialogs_show_library(); }
 static void on_open_chords(GtkMenuItem *m, gpointer d) { chord_grid_show(); }
 static void on_open_lyrics(GtkMenuItem *m, gpointer d) { lyrics_show(); }
 static void on_open_bass(GtkMenuItem *m, gpointer d) { bass_score_show(); }
+static void on_open_models(GtkMenuItem *m, gpointer d) { models_ui_show(); }
+static void on_check_updates(GtkMenuItem *m, gpointer d) {
+  updater_check_app_async(false);
+}
 static void on_zoom_menu(GtkMenuItem *m, gpointer op) {
   mixer_set_zoom((int)(intptr_t)op);
 }
@@ -117,6 +132,11 @@ int main(int argc, char **argv) {
       gtk_menu_item_new_with_label("Spartito Basso (Chiave di Fa)...");
   GtkWidget *mi_lyrics = gtk_menu_item_new_with_label("Editor Testo Brano...");
   GtkWidget *sep2 = gtk_separator_menu_item_new();
+  GtkWidget *mi_models =
+      gtk_menu_item_new_with_label("🧠 Gestione & Download Modelli AI...");
+  GtkWidget *mi_upd =
+      gtk_menu_item_new_with_label("🔄 Controlla Aggiornamenti App...");
+  GtkWidget *sep_ai = gtk_separator_menu_item_new();
   GtkWidget *mi_zp = gtk_menu_item_new_with_label("Zoom Tracce + (2x..8x)");
   GtkWidget *mi_zm = gtk_menu_item_new_with_label("Zoom Tracce -");
   GtkWidget *mi_z1 = gtk_menu_item_new_with_label("Zoom Tracce Reset (1x)");
@@ -129,6 +149,8 @@ int main(int argc, char **argv) {
   g_signal_connect(mi_chords, "activate", G_CALLBACK(on_open_chords), NULL);
   g_signal_connect(mi_bass, "activate", G_CALLBACK(on_open_bass), NULL);
   g_signal_connect(mi_lyrics, "activate", G_CALLBACK(on_open_lyrics), NULL);
+  g_signal_connect(mi_models, "activate", G_CALLBACK(on_open_models), NULL);
+  g_signal_connect(mi_upd, "activate", G_CALLBACK(on_check_updates), NULL);
   g_signal_connect(mi_zp, "activate", G_CALLBACK(on_zoom_menu),
                    (gpointer)(intptr_t)1);
   g_signal_connect(mi_zm, "activate", G_CALLBACK(on_zoom_menu),
@@ -145,6 +167,9 @@ int main(int argc, char **argv) {
   gtk_menu_shell_append(GTK_MENU_SHELL(menu), mi_bass);
   gtk_menu_shell_append(GTK_MENU_SHELL(menu), mi_lyrics);
   gtk_menu_shell_append(GTK_MENU_SHELL(menu), sep2);
+  gtk_menu_shell_append(GTK_MENU_SHELL(menu), mi_models);
+  gtk_menu_shell_append(GTK_MENU_SHELL(menu), mi_upd);
+  gtk_menu_shell_append(GTK_MENU_SHELL(menu), sep_ai);
   gtk_menu_shell_append(GTK_MENU_SHELL(menu), mi_zp);
   gtk_menu_shell_append(GTK_MENU_SHELL(menu), mi_zm);
   gtk_menu_shell_append(GTK_MENU_SHELL(menu), mi_z1);
@@ -161,6 +186,8 @@ int main(int argc, char **argv) {
   chord_grid_init(GTK_WINDOW(main_win));
   bass_score_init(GTK_WINDOW(main_win));
   lyrics_init(GTK_WINDOW(main_win));
+  models_ui_init(GTK_WINDOW(main_win));
+  updater_init(GTK_WINDOW(main_win), GTK_LABEL(status_lbl));
 
   gtk_box_pack_start(GTK_BOX(vbox), deck_create_widget(), FALSE, FALSE, 0);
   gtk_box_pack_start(GTK_BOX(vbox), mixer_create_widget(), TRUE, TRUE, 0);
