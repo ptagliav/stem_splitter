@@ -96,8 +96,9 @@ jobs:
           cp /ucrt64/bin/onnxruntime*.dll win_pkg/ 2>/dev/null || true
 
           # Copia ricorsivamente tutte le DLL UCRT64 richieste dagli eseguibili e da ffmpeg
-          ldd win_pkg/*.exe | grep '/ucrt64/bin/' | awk '{print $3}' | sort -u | xargs -r cp -t win_pkg/
-
+          # Copia ricorsivamente tutte le DLL UCRT64 (2 passaggi per dipendenze di 2° livello come Abseil)
+          ldd win_pkg/*.exe win_pkg/*.dll | grep '/ucrt64/bin/' | awk '{print $3}' | sort -u | xargs -r cp -t win_pkg/
+          ldd win_pkg/*.exe win_pkg/*.dll | grep '/ucrt64/bin/' | awk '{print $3}' | sort -u | xargs -r cp -t win_pkg/
           # Risorse runtime essenziali per GTK3 su Windows (schemi, loader immagini, icone)
           cp /ucrt64/share/glib-2.0/schemas/*.xml win_pkg/share/glib-2.0/schemas/ 2>/dev/null || true
           glib-compile-schemas win_pkg/share/glib-2.0/schemas/
