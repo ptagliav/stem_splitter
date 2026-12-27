@@ -19,9 +19,22 @@ static void on_song_loaded(const char *folder, const char *title,
            *key ? key : "--");
   deck_set_meta(lcd);
   gtk_label_set_text(GTK_LABEL(status_lbl), title);
+  mixer_sync_ui();
   chord_grid_load_song(folder);
   lyrics_load_song(folder);
   bass_score_analyze();
+}
+
+static gboolean on_startup_restore(gpointer data) {
+  (void)data;
+  char restored[256] = {0};
+  library_populate_list(dialogs_get_list_box());
+  state_restore_session(dialogs_get_list_box(), restored, sizeof(restored));
+  dialogs_set_active_folder(restored);
+  chord_grid_load_song(restored);
+  lyrics_load_song(restored);
+  bass_score_analyze();
+  return G_SOURCE_REMOVE;
 }
 
 static void on_set_lib_dir(GtkMenuItem *m, gpointer d) {
@@ -153,14 +166,7 @@ int main(int argc, char **argv) {
   gtk_box_pack_start(GTK_BOX(vbox), mixer_create_widget(), TRUE, TRUE, 0);
 
   gtk_widget_show_all(main_win);
-
-  char restored[256] = {0};
-  library_populate_list(dialogs_get_list_box());
-  state_restore_session(dialogs_get_list_box(), restored, sizeof(restored));
-  dialogs_set_active_folder(restored);
-  chord_grid_load_song(restored);
-  lyrics_load_song(restored);
-  bass_score_analyze();
+  g_idle_add(on_startup_restore, NULL);
 
   gtk_main();
   return 0;

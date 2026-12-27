@@ -22,20 +22,22 @@ ICONDIR  = $(PREFIX)/share/icons/hicolor/256x256/apps
 
 GTK_CFLAGS = $(shell pkg-config --cflags gtk+-3.0)
 GTK_LIBS   = $(shell pkg-config --libs gtk+-3.0)
+ST_CFLAGS  = $(shell pkg-config --cflags soundtouch 2>/dev/null)
+ST_LIBS    = $(shell pkg-config --libs soundtouch 2>/dev/null || echo "-lSoundTouch")
 
 ifeq ($(OS),Windows_NT)
     EXT = .exe
-    GUI_LDFLAGS = -mwindows -lsndfile -lSoundTouch -lm
+    GUI_LDFLAGS = -mwindows -lsndfile $(ST_LIBS) -lm
     ORT_INC = -I/ucrt64/include/onnxruntime -I./ort/include
     ORT_LIB = -L/ucrt64/lib -L./ort/lib -lonnxruntime
 else ifeq ($(UNAME_S),Darwin)
     EXT =
-    GUI_LDFLAGS = -L/opt/homebrew/lib -L/usr/local/lib -lsndfile -lSoundTouch -lpthread -lm
+    GUI_LDFLAGS = -L/opt/homebrew/lib -L/usr/local/lib -lsndfile $(ST_LIBS) -lpthread -lm
     ORT_INC = -I/opt/homebrew/include/onnxruntime -I/usr/local/include/onnxruntime
     ORT_LIB = -L/opt/homebrew/lib -L/usr/local/lib -lonnxruntime -Wl,-rpath,@executable_path
 else
     EXT =
-    GUI_LDFLAGS = -lsndfile -lSoundTouch -ldl -lpthread -lm
+    GUI_LDFLAGS = -L/usr/lib/aarch64-linux-gnu -L/usr/lib/x86_64-linux-gnu -lsndfile $(ST_LIBS) -ldl -lpthread -lm
     ORT_INC = -I/usr/local/include
     ORT_LIB = -L/usr/local/lib -lonnxruntime
 endif
@@ -57,13 +59,13 @@ $(CLI_BIN): main.c
 	$(CC) $(CFLAGS) $(ORT_INC) main.c -o $(CLI_BIN) $(ORT_LIB) -lsndfile -lm
 
 %.o: %.c
-	$(CC) $(CFLAGS) $(GTK_CFLAGS) -c $< -o $@
+	$(CC) $(CFLAGS) $(GTK_CFLAGS) $(ORT_INC) -c $< -o $@
 
 dsp_stretch.o: dsp_stretch.cpp dsp_stretch.h
-	$(CXX) $(CXXFLAGS) -c dsp_stretch.cpp -o dsp_stretch.o
+	$(CXX) $(CXXFLAGS) $(ST_CFLAGS) -c dsp_stretch.cpp -o dsp_stretch.o
 
 $(GUI_BIN): $(C_OBJS) dsp_stretch.o
-	$(CXX) $(C_OBJS) dsp_stretch.o -o $(GUI_BIN) $(GTK_LIBS) $(GUI_LDFLAGS)
+	$(CXX) $(C_OBJS) dsp_stretch.o -o $(GUI_BIN) $(GTK_LIBS) $(GUI_LDFLAGS) $(ORT_LIB)
 
 install: all
 	mkdir -p $(BINDIR) $(APPDIR) $(ICONDIR)
@@ -78,7 +80,6 @@ uninstall:
 	rm -f $(BINDIR)/$(CLI_BIN) $(BINDIR)/$(GUI_BIN) $(APPDIR)/stem_splitter.desktop $(ICONDIR)/stem_splitter.png
 	-gtk-update-icon-cache -f -t $(PREFIX)/share/icons/hicolor 2>/dev/null || true
 	-update-desktop-database $(APPDIR) 2>/dev/null || true
-
 
 clean:
 	rm -f stem_splitter gui_splitter stem_splitter.exe gui_splitter.exe *.o

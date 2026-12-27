@@ -11,7 +11,8 @@
 #include <sys/wait.h>
 #endif
 
-static GtkWidget *win, *chooser, *btn_run, *btn_pause, *btn_quit, *prog_bar;
+static GtkWidget *win, *chooser, *combo_stems, *combo_qual;
+static GtkWidget *btn_run, *btn_pause, *btn_quit, *prog_bar;
 static GtkLabel *st_lbl;
 static SplitDoneCb done_cb;
 static char last_out[768];
@@ -31,6 +32,7 @@ void split_dlg_show(void) {
   gtk_widget_show_all(win);
   gtk_window_present(GTK_WINDOW(win));
 }
+
 void split_dlg_cleanup(void) {
   if (pid != 0) {
     if (watch_id > 0) {
@@ -84,6 +86,8 @@ static void reset_ui_state(const char *msg, bool update_main_lbl) {
   gtk_button_set_label(GTK_BUTTON(btn_pause), "Pausa");
   gtk_widget_set_sensitive(btn_pause, FALSE);
   gtk_widget_set_sensitive(btn_run, TRUE);
+  gtk_widget_set_sensitive(combo_stems, TRUE);
+  gtk_widget_set_sensitive(combo_qual, TRUE);
   gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(prog_bar), 0.0);
   gtk_progress_bar_set_text(GTK_PROGRESS_BAR(prog_bar), msg);
   if (update_main_lbl)
@@ -99,6 +103,8 @@ static void on_done(GPid p, gint st, gpointer d) {
     gtk_button_set_label(GTK_BUTTON(btn_pause), "Pausa");
     gtk_widget_set_sensitive(btn_pause, FALSE);
     gtk_widget_set_sensitive(btn_run, TRUE);
+    gtk_widget_set_sensitive(combo_stems, TRUE);
+    gtk_widget_set_sensitive(combo_qual, TRUE);
     gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(prog_bar), 1.0);
     gtk_progress_bar_set_text(GTK_PROGRESS_BAR(prog_bar), "100% — Completato!");
     if (done_cb)
@@ -155,6 +161,54 @@ static void on_pause(GtkButton *b, gpointer d) {
   }
 }
 
+static void on_stems_changed(GtkComboBox *cb, gpointer d) {
+  int stems_idx = gtk_combo_box_get_active(cb);
+  // Se si selezionano 6 tracce e la qualità era su "Massima Qualità (FT)"
+  // (indice 2), ripiega su "Standard (FP32)" (indice 1) perché htdemucs_ft
+  // esiste solo a 4 tracce
+  if (stems_idx == 1 &&
+      gtk_combo_box_get_active(GTK_COMBO_BOX(combo_qual)) == 2) {
+    gtk_combo_box_set_active(GTK_COMBO_BOX(combo_qual), 1);
+  }
+}
+
+static void on_qual_changed(GtkComboBox *cb, gpointer d) {
+  int qual_idx = gtk_combo_box_get_active(cb);
+  // Se l'utente sceglie "Massima Qualità (FT)", forza 4 tracce
+  if (qual_idx == 2 &&
+      gtk_combo_box_get_active(GTK_COMBO_BOX(combo_stems)) == 1) {
+    gtk_combo_box_set_active(GTK_COMBO_BOX(combo_stems), 0);
+  }
+}
+
+static void resolve_model_path(char *out_path, size_t sz) {
+  int stems_idx = gtk_combo_box_get_active(
+      GTK_COMBO_BOX(combo_stems)); // 0 = 4 tracce, 1 = 6 tracce
+  int qual_idx = gtk_combo_box_get_active(
+      GTK_COMBO_BOX(combo_qual)); // 0 = FP16, 1 = FP32, 2 = FT
+
+  const char *fname = "htdemucs.onnx";
+  if (stems_idx == 1) {
+    // 6 tracce
+    fname =
+        (qual_idx == 0) ? "htdemucs_6s_fp16weights.onnx" : "htdemucs_6s.onnx";
+  } else {
+    // 4 tracce
+    if (qual_idx == 0)
+      fname = "htdemucs_fp16weights.onnx";
+    else if (qual_idx == 2)
+      fname = "htdemucs_ft.onnx";
+    else
+      fname = "htdemucs.onnx";
+  }
+
+  snprintf(out_path, sz, "onnx_out/%s", fname);
+  // Fallback di sicurezza se il file scelto non è presente
+  if (!g_file_test(out_path, G_FILE_TEST_EXISTS)) {
+    snprintf(out_path, sz, "onnx_out/htdemucs.onnx");
+  }
+}
+
 static void on_run(GtkButton *b, gpointer d) {
   char *file = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(chooser));
   if (!file)
@@ -163,12 +217,14 @@ static void on_run(GtkButton *b, gpointer d) {
   if (dot)
     *dot = '\0';
   snprintf(last_out, sizeof(last_out), "%s/%s", library_get_dir(), base);
+
+  char model_path[256];
+  resolve_model_path(model_path, sizeof(model_path));
+
 #ifdef _WIN32
-  char *argv[] = {"./stem_splitter.exe", "onnx_out/htdemucs.onnx", file,
-                  last_out, NULL};
+  char *argv[] = {"./stem_splitter.exe", model_path, file, last_out, NULL};
 #else
-  char *argv[] = {"./stem_splitter", "onnx_out/htdemucs.onnx", file, last_out,
-                  NULL};
+  char *argv[] = {"./stem_splitter", model_path, file, last_out, NULL};
 #endif
   gint out_fd = -1;
   if (g_spawn_async_with_pipes(NULL, argv, NULL, G_SPAWN_DO_NOT_REAP_CHILD,
@@ -177,6 +233,8 @@ static void on_run(GtkButton *b, gpointer d) {
     start_us = g_get_monotonic_time();
     paused_tot_us = 0;
     gtk_widget_set_sensitive(btn_run, FALSE);
+    gtk_widget_set_sensitive(combo_stems, FALSE);
+    gtk_widget_set_sensitive(combo_qual, FALSE);
     gtk_button_set_label(GTK_BUTTON(btn_pause), "Pausa");
     gtk_widget_set_sensitive(btn_pause, TRUE);
     gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(prog_bar), 0.0);
@@ -203,13 +261,15 @@ void split_dlg_init(GtkWindow *parent, GtkLabel *status_lbl,
   win = gtk_window_new(GTK_WINDOW_TOPLEVEL);
   gtk_window_set_title(GTK_WINDOW(win), "Separazione Nuovo Brano (AI)");
   gtk_window_set_transient_for(GTK_WINDOW(win), parent);
-  gtk_window_set_default_size(GTK_WINDOW(win), 500, 110);
+  gtk_window_set_default_size(GTK_WINDOW(win), 540, 145);
   gtk_container_set_border_width(GTK_CONTAINER(win), 12);
   g_signal_connect(win, "delete-event", G_CALLBACK(gtk_widget_hide_on_delete),
                    NULL);
 
   GtkWidget *vb = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8),
-            *r1 = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
+            *r1 = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6),
+            *r2 = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+
   chooser =
       gtk_file_chooser_button_new("Scegli brano", GTK_FILE_CHOOSER_ACTION_OPEN);
   btn_run = gtk_button_new_with_label("Separa");
@@ -224,11 +284,37 @@ void split_dlg_init(GtkWindow *parent, GtkLabel *status_lbl,
   gtk_box_pack_start(GTK_BOX(r1), btn_pause, FALSE, FALSE, 0);
   gtk_box_pack_start(GTK_BOX(r1), btn_quit, FALSE, FALSE, 0);
 
+  // Riga 2: Selettore numero tracce e precisione algoritmo
+  GtkWidget *lbl_stems = gtk_label_new("Tracce:");
+  combo_stems = gtk_combo_box_text_new();
+  gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(combo_stems),
+                                 "4 Tracce (Drums, Bass, Other, Vocals)");
+  gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(combo_stems),
+                                 "6 Tracce (+ Guitar, Piano)");
+  gtk_combo_box_set_active(GTK_COMBO_BOX(combo_stems), 0);
+
+  GtkWidget *lbl_qual = gtk_label_new("Precisione:");
+  combo_qual = gtk_combo_box_text_new();
+  gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(combo_qual),
+                                 "Veloce (FP16)");
+  gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(combo_qual),
+                                 "Standard (FP32)");
+  gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(combo_qual),
+                                 "Massima (Fine-Tuned)");
+  gtk_combo_box_set_active(GTK_COMBO_BOX(combo_qual),
+                           0); // Default: Veloce FP16
+  g_signal_connect(combo_stems, "changed", G_CALLBACK(on_stems_changed), NULL);
+  g_signal_connect(combo_qual, "changed", G_CALLBACK(on_qual_changed), NULL);
+  gtk_box_pack_start(GTK_BOX(r2), lbl_stems, FALSE, FALSE, 0);
+  gtk_box_pack_start(GTK_BOX(r2), combo_stems, TRUE, TRUE, 0);
+  gtk_box_pack_start(GTK_BOX(r2), lbl_qual, FALSE, FALSE, 0);
+  gtk_box_pack_start(GTK_BOX(r2), combo_qual, FALSE, FALSE, 0);
   prog_bar = gtk_progress_bar_new();
   gtk_progress_bar_set_show_text(GTK_PROGRESS_BAR(prog_bar), TRUE);
   gtk_progress_bar_set_text(GTK_PROGRESS_BAR(prog_bar),
                             "In attesa di un brano");
   gtk_box_pack_start(GTK_BOX(vb), r1, FALSE, FALSE, 0);
+  gtk_box_pack_start(GTK_BOX(vb), r2, FALSE, FALSE, 0);
   gtk_box_pack_start(GTK_BOX(vb), prog_bar, FALSE, FALSE, 0);
   gtk_container_add(GTK_CONTAINER(win), vb);
 }
