@@ -90,10 +90,9 @@ jobs:
             zip
             unzip
       - name: Install official ONNX Runtime (Windows x64)
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download v1.20.1 -R microsoft/onnxruntime -p "onnxruntime-win-x64-1.20.1.zip" -O ort-win.zip
+          GH="https://github.com"
+          curl -fL -o ort-win.zip "$GH/microsoft/onnxruntime/releases/download/v1.20.1/onnxruntime-win-x64-1.20.1.zip"
           unzip -q ort-win.zip
           mkdir -p /ucrt64/include/onnxruntime
           cp -r onnxruntime-win-x64-1.20.1/include/* /ucrt64/include/onnxruntime/
@@ -104,6 +103,7 @@ jobs:
         run: |
           mkdir -p win_pkg/onnx_out win_pkg/share/glib-2.0/schemas win_pkg/share/icons win_pkg/lib
           cp stem_splitter.exe gui_splitter.exe /ucrt64/bin/ffmpeg.exe onnxruntime-win-x64-1.20.1/lib/onnxruntime*.dll win_pkg/
+
 
           # Copia tutte le DLL runtime di GTK3, SoundTouch, libsndfile e FFmpeg
           for pass in 1 2; do
