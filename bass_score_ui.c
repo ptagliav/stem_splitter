@@ -78,14 +78,11 @@ static void on_reanalyze(GtkButton *b, gpointer d) {
 }
 
 static void open_exported_file(const char *path) {
-#ifdef _WIN32
-  ShellExecuteA(NULL, "open", path, NULL, NULL, SW_SHOWNORMAL);
-#else
-  char cmd[1024];
-  snprintf(cmd, sizeof(cmd), "xdg-open \"%s\" >/dev/null 2>&1 &", path);
-  int r = system(cmd);
-  (void)r;
-#endif
+    char *uri = g_filename_to_uri(path, NULL, NULL);
+    if (uri) {
+        g_app_info_launch_default_for_uri(uri, NULL, NULL);
+        g_free(uri);
+    }
 }
 
 static void run_export(bool is_pdf) {
