@@ -110,9 +110,8 @@ static gboolean on_bass_done_ui(gpointer data) {
   if (res->gen == analyze_gen) {
     analyzing_flag = false;
     if (res->num_slots > 0 && res->out_notes) {
-    memcpy(notes, res->out_notes, (size_t)res->num_slots * sizeof(BassNote));
-    total_sixteenths = res->num_slots;
-  }
+      memcpy(notes, res->out_notes, (size_t)res->num_slots * sizeof(BassNote));
+      total_sixteenths = res->num_slots;
     }
   }
   free(res->out_notes);
