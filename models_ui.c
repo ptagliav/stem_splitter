@@ -51,6 +51,9 @@ static GtkWidget *status_labels[NUM_MODELS];
 static GtkWidget *dl_buttons[NUM_MODELS];
 static GtkWidget *btn_rec = NULL, *btn_check_models = NULL, *prog_bar = NULL;
 static volatile bool busy = false;
+static volatile bool task_finished = false;
+static volatile bool task_ok = false;
+static char task_summary[512] = {0};
 static volatile int active_idx = -1;
 static volatile gint64 active_total_bytes = 0;
 
@@ -106,6 +109,19 @@ static void set_controls_sensitive(bool sens) {
 
 static gboolean on_progress_tick(gpointer data) {
   (void)data;
+  if (task_finished) {
+    task_finished = false;
+    busy = false;
+    active_idx = -1;
+    set_controls_sensitive(true);
+    refresh_all_rows();
+    if (prog_bar) {
+      gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(prog_bar), task_ok ? 1.0 : 0.0);
+      gtk_progress_bar_set_text(GTK_PROGRESS_BAR(prog_bar), task_summary);
+    }
+    if (win) gtk_widget_queue_draw(win);
+    return G_SOURCE_REMOVE;
+  }
   if (!busy)
     return G_SOURCE_REMOVE;
   int idx = active_idx;
@@ -296,13 +312,18 @@ static gpointer worker_thread_fn(gpointer data) {
   }
 
   g_free(arg);
-  g_idle_add(on_task_finished_ui, res);
+  task_ok = res->ok;
+  snprintf(task_summary, sizeof(task_summary), "%s", res->summary);
+  g_free(res);
+  task_finished = true;
+  g_main_context_wakeup(NULL);
   return NULL;
 }
 
 static void start_task(int mode_idx, const char *init_msg) {
   if (busy)
     return;
+  task_finished = false;
   busy = true;
   set_controls_sensitive(false);
   gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(prog_bar), 0.0);

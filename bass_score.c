@@ -15,6 +15,9 @@
 static BassNote notes[MAX_SIXTEENTHS];
 static volatile int total_sixteenths = 0;
 static volatile int analyze_gen = 0;
+static volatile bool analyzing_flag = false;
+
+bool bass_score_is_analyzing(void) { return analyzing_flag; }
 
 int bass_score_get_total_sixteenths(void) { return total_sixteenths; }
 
@@ -104,9 +107,13 @@ typedef struct {
 
 static gboolean on_bass_done_ui(gpointer data) {
   BassDone *res = (BassDone *)data;
-  if (res->gen == analyze_gen && res->num_slots > 0 && res->out_notes) {
+  if (res->gen == analyze_gen) {
+    analyzing_flag = false;
+    if (res->num_slots > 0 && res->out_notes) {
     memcpy(notes, res->out_notes, (size_t)res->num_slots * sizeof(BassNote));
     total_sixteenths = res->num_slots;
+  }
+    }
   }
   free(res->out_notes);
   g_free(res);
@@ -299,7 +306,7 @@ static gpointer bass_worker_fn(gpointer data) {
   done->out_notes = local_notes;
   g_free(job);
 
-  g_idle_add(on_bass_done_ui, done);
+  g_idle_add_full(G_PRIORITY_HIGH_IDLE, on_bass_done_ui, done, NULL); g_main_context_wakeup(NULL);
   return NULL;
 }
 
@@ -310,8 +317,10 @@ void bass_score_analyze(void) {
   const float *bass = stem_store_get_buffer(1);
   size_t tot_frames = player_get_total_frames();
   int n_beats = metro_get_total_beats();
-  if (!bass || tot_frames == 0 || n_beats <= 0)
+  if (!bass || tot_frames == 0 || n_beats <= 0) {
+    analyzing_flag = false;
     return;
+  }
 
   BassJob *job = g_new0(BassJob, 1);
   job->gen = gen;
@@ -359,5 +368,6 @@ void bass_score_analyze(void) {
     library_get_meta(folder, &m);
     job->key_root = bass_parse_key_root(m.key, &job->key_minor);
   }
+  analyzing_flag = true;
   g_thread_new("bass-analyzer", bass_worker_fn, job);
 }
