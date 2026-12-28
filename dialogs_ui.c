@@ -29,6 +29,7 @@ static void show_busy_popup(bool show, const char *msg) {
             ? GTK_WINDOW(lib_dlg)
             : GTK_WINDOW(main_parent);
     gtk_window_set_transient_for(GTK_WINDOW(busy_win), transient);
+    gtk_window_set_modal(GTK_WINDOW(busy_win), TRUE);
     gtk_spinner_start(GTK_SPINNER(busy_spinner));
     gtk_widget_show_all(busy_win);
     gtk_window_present(GTK_WINDOW(busy_win));
@@ -40,6 +41,7 @@ static void show_busy_popup(bool show, const char *msg) {
     gdk_display_flush(gdk_display_get_default());
   } else {
     gtk_spinner_stop(GTK_SPINNER(busy_spinner));
+    gtk_window_set_modal(GTK_WINDOW(busy_win), FALSE);
     gtk_widget_hide(busy_win);
     while (gtk_events_pending())
       gtk_main_iteration();
@@ -197,11 +199,10 @@ void dialogs_init(GtkWindow *parent, GtkLabel *status_lbl,
   loaded_cb = on_loaded;
   split_dlg_init(parent, status_lbl, on_split_finished);
 
-  // Finestra modale standard (compatibile con Wayland/X11/Windows/macOS)
   busy_win = gtk_dialog_new();
   gtk_window_set_title(GTK_WINDOW(busy_win), "Elaborazione in corso");
   gtk_window_set_transient_for(GTK_WINDOW(busy_win), parent);
-  gtk_window_set_modal(GTK_WINDOW(busy_win), TRUE);
+  gtk_window_set_modal(GTK_WINDOW(busy_win), FALSE);
   gtk_window_set_deletable(GTK_WINDOW(busy_win), FALSE);
   gtk_window_set_resizable(GTK_WINDOW(busy_win), FALSE);
   gtk_window_set_default_size(GTK_WINDOW(busy_win), 360, 90);

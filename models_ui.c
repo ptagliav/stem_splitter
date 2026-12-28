@@ -1,4 +1,5 @@
 #include "models_ui.h"
+#include "proc_silent.h"
 #include <glib/gstdio.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -130,7 +131,7 @@ static gboolean on_progress_tick(gpointer data) {
   return G_SOURCE_CONTINUE;
 }
 
-static void get_curl_args_prefix(gchar **argv, int *argc) {
+static void get_curl_args_prefix(char **argv, int *argc) {
   argv[(*argc)++] = CURL_BIN;
 #ifdef _WIN32
   if (g_file_test("ssl/ca-bundle.crt", G_FILE_TEST_EXISTS)) {
@@ -144,7 +145,7 @@ static gint64 fetch_remote_content_length(const char *repo_path) {
   char full_url[768];
   snprintf(full_url, sizeof(full_url), "%s/%s", HF_HOST, repo_path);
 
-  gchar *argv[12];
+  char *argv[12];
   int argc = 0;
   get_curl_args_prefix(argv, &argc);
   argv[argc++] = "-sIL";
@@ -153,26 +154,23 @@ static gint64 fetch_remote_content_length(const char *repo_path) {
   argv[argc++] = full_url;
   argv[argc] = NULL;
 
-  gchar *std_out = NULL;
-  gint exit_status = -1;
+  char *hdr_buf = calloc(1, 16384);
+  int exit_code = -1;
   gint64 last_len = -1;
 
-  if (g_spawn_sync(NULL, argv, NULL,
-                   G_SPAWN_SEARCH_PATH | G_SPAWN_STDERR_TO_DEV_NULL, NULL, NULL,
-                   &std_out, NULL, &exit_status, NULL)) {
-    if (std_out && exit_status == 0) {
-      char **lines = g_strsplit(std_out, "\n", -1);
-      for (int i = 0; lines && lines[i]; i++) {
-        if (g_ascii_strncasecmp(lines[i], "content-length:", 15) == 0) {
-          gint64 v = g_ascii_strtoll(lines[i] + 15, NULL, 10);
-          if (v > 0)
-            last_len = v;
-        }
+  if (hdr_buf && proc_run_silent(argv, hdr_buf, 16384, &exit_code) &&
+      exit_code == 0) {
+    char *line = strtok(hdr_buf, "\r\n");
+    while (line) {
+      if (g_ascii_strncasecmp(line, "content-length:", 15) == 0) {
+        gint64 v = g_ascii_strtoll(line + 15, NULL, 10);
+        if (v > 0)
+          last_len = v;
       }
-      g_strfreev(lines);
+      line = strtok(NULL, "\r\n");
     }
-    g_free(std_out);
   }
+  free(hdr_buf);
   return last_len;
 }
 
@@ -188,7 +186,7 @@ static bool download_single_model(int idx) {
   snprintf(full_url, sizeof(full_url), "%s/%s", HF_HOST, MODELS[idx].repo_path);
   g_unlink(part_path);
 
-  gchar *argv[16];
+  char *argv[16];
   int argc = 0;
   get_curl_args_prefix(argv, &argc);
   argv[argc++] = "-fL";
@@ -199,31 +197,12 @@ static bool download_single_model(int idx) {
   argv[argc++] = full_url;
   argv[argc] = NULL;
 
-  gchar *std_err = NULL;
-  GError *err = NULL;
-  gint exit_status = -1;
-  bool spawned = g_spawn_sync(NULL, argv, NULL,
-                              G_SPAWN_SEARCH_PATH | G_SPAWN_STDOUT_TO_DEV_NULL,
-                              NULL, NULL, NULL, &std_err, &exit_status, &err);
-
-  if (!spawned) {
-    fprintf(stderr, "[ModelsDL] Spawn fallito: %s\n",
-            err ? err->message : "unknown");
-    if (err)
-      g_error_free(err);
-    g_free(std_err);
-    return false;
-  }
-
-  if (exit_status == 0 && get_file_size(part_path) > 1024) {
+  int exit_code = -1;
+  bool ok = proc_run_silent(argv, NULL, 0, &exit_code);
+  if (ok && exit_code == 0 && get_file_size(part_path) > 1024) {
     g_rename(part_path, final_path);
-    g_free(std_err);
     return true;
   }
-
-  fprintf(stderr, "[ModelsDL] curl exit=%d: %s\n", exit_status,
-          std_err ? std_err : "");
-  g_free(std_err);
   g_unlink(part_path);
   return false;
 }

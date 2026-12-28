@@ -1,11 +1,18 @@
 #include "exporter.h"
 #include "player.h"
+#include "proc_silent.h"
 #include "stem_store.h"
 #include <sndfile.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+
+#ifdef _WIN32
+#define FFMPEG_BIN "ffmpeg.exe"
+#else
+#define FFMPEG_BIN "ffmpeg"
+#endif
 
 static bool render_and_encode(const char *out_path, const char *fmt,
                               bool use_stems[STEMS], bool only_loop) {
@@ -42,7 +49,10 @@ static bool render_and_encode(const char *out_path, const char *fmt,
       mix[i] = -0.99f;
   }
 
-  const char *tmp_wav = "/tmp/stem_export_tmp.wav";
+  char tmp_wav[512];
+  snprintf(tmp_wav, sizeof(tmp_wav), "%s/stem_export_tmp_%d.wav",
+           g_get_tmp_dir(), getpid());
+
   SF_INFO info = {.frames = (sf_count_t)len,
                   .samplerate = 44100,
                   .channels = 2,
@@ -60,22 +70,36 @@ static bool render_and_encode(const char *out_path, const char *fmt,
   if (strcmp(fmt, "wav") == 0)
     return true;
 
-  char cmd[1024];
-  if (strcmp(fmt, "flac") == 0)
-    snprintf(cmd, sizeof(cmd), "ffmpeg -y -v error -i \"%s\" -c:a flac \"%s\"",
-             tmp_wav, out_path);
-  else if (strcmp(fmt, "mp3") == 0)
-    snprintf(cmd, sizeof(cmd),
-             "ffmpeg -y -v error -i \"%s\" -c:a libmp3lame -b:a 320k \"%s\"",
-             tmp_wav, out_path);
-  else
-    snprintf(cmd, sizeof(cmd),
-             "ffmpeg -y -v error -i \"%s\" -c:a aac -b:a 256k \"%s\"", tmp_wav,
-             out_path);
+  char *argv[16];
+  int argc = 0;
+  argv[argc++] = FFMPEG_BIN;
+  argv[argc++] = "-y";
+  argv[argc++] = "-v";
+  argv[argc++] = "error";
+  argv[argc++] = "-i";
+  argv[argc++] = tmp_wav;
 
-  int ret = system(cmd);
+  if (strcmp(fmt, "flac") == 0) {
+    argv[argc++] = "-c:a";
+    argv[argc++] = "flac";
+  } else if (strcmp(fmt, "mp3") == 0) {
+    argv[argc++] = "-c:a";
+    argv[argc++] = "libmp3lame";
+    argv[argc++] = "-b:a";
+    argv[argc++] = "320k";
+  } else {
+    argv[argc++] = "-c:a";
+    argv[argc++] = "aac";
+    argv[argc++] = "-b:a";
+    argv[argc++] = "256k";
+  }
+  argv[argc++] = (char *)out_path;
+  argv[argc] = NULL;
+
+  int exit_code = -1;
+  bool ok = proc_run_silent(argv, NULL, 0, &exit_code);
   unlink(tmp_wav);
-  return (ret == 0);
+  return ok && (exit_code == 0);
 }
 
 void exporter_open_dialog(GtkWindow *parent, const char *default_name) {

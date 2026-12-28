@@ -1,3 +1,4 @@
+#include "proc_silent.h"
 #include "updater.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -110,26 +111,36 @@ static gpointer app_check_worker(gpointer data) {
   char api_url[512];
   snprintf(api_url, sizeof(api_url), "%s/%s", GH_API_HOST, GH_REPO_PATH);
 
-  gchar *argv[] = {CURL_BIN, "-sL", "--connect-timeout",
-                   "6",      "-H",  "User-Agent: stem-splitter",
-                   api_url,  NULL};
-
-  gchar *std_out = NULL;
-  gint exit_status = -1;
-  if (g_spawn_sync(NULL, argv, NULL,
-                   G_SPAWN_SEARCH_PATH | G_SPAWN_STDERR_TO_DEV_NULL, NULL, NULL,
-                   &std_out, NULL, &exit_status, NULL)) {
-    if (std_out && exit_status == 0) {
-      extract_json_str(std_out, "tag_name", res->latest_tag,
-                       sizeof(res->latest_tag));
-      extract_json_str(std_out, "html_url", res->html_url,
-                       sizeof(res->html_url));
-      if (*res->latest_tag && is_newer_version(res->latest_tag, APP_VERSION)) {
-        res->update_found = true;
-      }
-    }
-    g_free(std_out);
+  char *argv[12];
+  int argc = 0;
+  argv[argc++] = CURL_BIN;
+#ifdef _WIN32
+  if (g_file_test("ssl/ca-bundle.crt", G_FILE_TEST_EXISTS)) {
+    argv[argc++] = "--cacert";
+    argv[argc++] = "ssl/ca-bundle.crt";
   }
+#endif
+  argv[argc++] = "-sL";
+  argv[argc++] = "--connect-timeout";
+  argv[argc++] = "6";
+  argv[argc++] = "-H";
+  argv[argc++] = "User-Agent: stem-splitter";
+  argv[argc++] = api_url;
+  argv[argc] = NULL;
+
+  char *json_buf = calloc(1, 32768);
+  int exit_code = -1;
+  if (json_buf && proc_run_silent(argv, json_buf, 32768, &exit_code) &&
+      exit_code == 0) {
+    extract_json_str(json_buf, "tag_name", res->latest_tag,
+                     sizeof(res->latest_tag));
+    extract_json_str(json_buf, "html_url", res->html_url,
+                     sizeof(res->html_url));
+    if (*res->latest_tag && is_newer_version(res->latest_tag, APP_VERSION)) {
+      res->update_found = true;
+    }
+  }
+  free(json_buf);
 
   g_idle_add(on_app_check_ui, res);
   return NULL;

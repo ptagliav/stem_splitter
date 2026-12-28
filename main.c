@@ -1,3 +1,4 @@
+#include "proc_silent.h"
 #include <math.h>
 #include <onnxruntime_c_api.h>
 #include <sndfile.h>
@@ -10,6 +11,9 @@
 #ifdef _WIN32
 #include <direct.h>
 #include <wchar.h>
+#define FFMPEG_BIN "ffmpeg.exe"
+#else
+#define FFMPEG_BIN "ffmpeg"
 #endif
 
 #define CHANNELS 2
@@ -35,7 +39,8 @@ static bool file_exists(const char *path) {
 }
 
 static void extract_beats_onnx(OrtEnv *env, OrtSessionOptions *opts,
-                               OrtMemoryInfo *mem, const char *demucs_model_path,
+                               OrtMemoryInfo *mem,
+                               const char *demucs_model_path,
                                const char *input_audio_path,
                                const char *out_dir, const char *tmp_dir) {
   char model_dir[768] = ".";
@@ -61,11 +66,12 @@ static void extract_beats_onnx(OrtEnv *env, OrtSessionOptions *opts,
 
   char tmp_22k[512];
   snprintf(tmp_22k, sizeof(tmp_22k), "%s/stem_22k_%d.wav", tmp_dir, getpid());
-  char cmd[1536];
-  snprintf(cmd, sizeof(cmd),
-           "ffmpeg -y -v error -i %c%s%c -ar 22050 -ac 1 -c:a pcm_f32le %c%s%c",
-           34, input_audio_path, 34, 34, tmp_22k, 34);
-  if (system(cmd) != 0) {
+  char *ff_argv[] = {
+      FFMPEG_BIN, "-y",    "-v",  "error", "-i",   (char *)input_audio_path,
+      "-ar",      "22050", "-ac", "1",     "-c:a", "pcm_f32le",
+      tmp_22k,    NULL};
+  int exit_code = -1;
+  if (!proc_run_silent(ff_argv, NULL, 0, &exit_code) || exit_code != 0) {
     fprintf(stderr, "[BEATS] Errore ffmpeg 22kHz su: %s\n", input_audio_path);
     return;
   }
@@ -115,7 +121,8 @@ static void extract_beats_onnx(OrtEnv *env, OrtSessionOptions *opts,
   const sf_count_t STEP_SAMPLES = 22050 * 26;
   const double FPS = 50.0;
 
-  size_t max_est_frames = (size_t)((double)info22.frames / 22050.0 * FPS) + 2048;
+  size_t max_est_frames =
+      (size_t)((double)info22.frames / 22050.0 * FPS) + 2048;
   float *all_beat_logits = malloc(max_est_frames * sizeof(float));
   float *all_down_logits = malloc(max_est_frames * sizeof(float));
   for (size_t i = 0; i < max_est_frames; i++) {
@@ -180,7 +187,8 @@ static void extract_beats_onnx(OrtEnv *env, OrtSessionOptions *opts,
 
     size_t base_frame = (size_t)llround(((double)offset / 22050.0) * FPS);
     int64_t trim_start = (offset == 0) ? 0 : 10;
-    int64_t trim_end = (offset + n >= info22.frames) ? n_frames : (n_frames - 10);
+    int64_t trim_end =
+        (offset + n >= info22.frames) ? n_frames : (n_frames - 10);
 
     for (int64_t f = trim_start; f < trim_end; f++) {
       size_t g_idx = base_frame + (size_t)f;
@@ -303,199 +311,211 @@ static void extract_beats_onnx(OrtEnv *env, OrtSessionOptions *opts,
   check(g_ort->AllocatorFree(alloc, beat_in_name));
   check(g_ort->AllocatorFree(alloc, beat_out_name0));
   check(g_ort->AllocatorFree(alloc, beat_out_name1));
-
   g_ort->ReleaseSession(sess_mel);
   g_ort->ReleaseSession(sess_beat);
   sf_close(in22);
-unlink(tmp_22k);
+  unlink(tmp_22k);
 }
-static int run_beats_only(const char *model_arg, const char *song_dir, const char *tmp_dir) {
-const char *stems[6] = {"drums.wav", "bass.wav", "other.wav", "vocals.wav", "guitar.wav", "piano.wav"};
-char mix_cmd[4096] = "ffmpeg -y -v error";
-int found = 0;
-for (int i = 0; i < 6; i++) {
-char p[1024];
-snprintf(p, sizeof(p), "%s/%s", song_dir, stems[i]);
-if (file_exists(p)) {
-char part[1200];
-snprintf(part, sizeof(part), " -i %c%s%c", 34, p, 34);
-strncat(mix_cmd, part, sizeof(mix_cmd) - strlen(mix_cmd) - 1);
-found++;
-}
-}
-if (found == 0) {
-fprintf(stderr, "Nessuno stem trovato in: %s\n", song_dir);
-return 1;
-}
-char tmp_mix[512];
-snprintf(tmp_mix, sizeof(tmp_mix), "%s/stem_remix_%d.wav", tmp_dir, getpid());
-char tail_cmd[640];
-snprintf(tail_cmd, sizeof(tail_cmd), " -filter_complex amix=inputs=%d:normalize=0 %c%s%c", found, 34, tmp_mix, 34);
-strncat(mix_cmd, tail_cmd, sizeof(mix_cmd) - strlen(mix_cmd) - 1);
-if (system(mix_cmd) != 0) {
-fprintf(stderr, "Errore remix ffmpeg\n");
-return 1;
-}
-g_ort = OrtGetApiBase()->GetApi(ORT_API_VERSION);
-OrtEnv *env;
-check(g_ort->CreateEnv(ORT_LOGGING_LEVEL_WARNING, "BeatThis", &env));
-OrtSessionOptions *opts;
-check(g_ort->CreateSessionOptions(&opts));
-check(g_ort->SetIntraOpNumThreads(opts, 4));
-check(g_ort->SetSessionGraphOptimizationLevel(opts, ORT_ENABLE_BASIC));
-check(g_ort->DisableCpuMemArena(opts));
-check(g_ort->DisableMemPattern(opts));
-OrtMemoryInfo *mem;
-check(g_ort->CreateCpuMemoryInfo(OrtDeviceAllocator, OrtMemTypeDefault, &mem));
-extract_beats_onnx(env, opts, mem, model_arg, tmp_mix, song_dir, tmp_dir);
-unlink(tmp_mix);
-g_ort->ReleaseMemoryInfo(mem);
-g_ort->ReleaseSessionOptions(opts);
-g_ort->ReleaseEnv(env);
-return 0;
+static int run_beats_only(const char *model_arg, const char *song_dir,
+                          const char *tmp_dir) {
+  const char *stems[6] = {"drums.wav",  "bass.wav",   "other.wav",
+                          "vocals.wav", "guitar.wav", "piano.wav"};
+  char paths[6][1024];
+  char *argv[32];
+  int argc = 0;
+  argv[argc++] = FFMPEG_BIN;
+  argv[argc++] = "-y";
+  argv[argc++] = "-v";
+  argv[argc++] = "error";
+  int found = 0;
+  for (int i = 0; i < 6; i++) {
+    snprintf(paths[i], sizeof(paths[i]), "%s/%s", song_dir, stems[i]);
+    if (file_exists(paths[i])) {
+      argv[argc++] = "-i";
+      argv[argc++] = paths[i];
+      found++;
+    }
+  }
+  if (found == 0) {
+    fprintf(stderr, "Nessuno stem trovato in: %s\n", song_dir);
+    return 1;
+  }
+  char tmp_mix[512], filter_arg[64];
+  snprintf(tmp_mix, sizeof(tmp_mix), "%s/stem_remix_%d.wav", tmp_dir, getpid());
+  snprintf(filter_arg, sizeof(filter_arg), "amix=inputs=%d:normalize=0", found);
+  argv[argc++] = "-filter_complex";
+  argv[argc++] = filter_arg;
+  argv[argc++] = tmp_mix;
+  argv[argc] = NULL;
+  int exit_code = -1;
+  if (!proc_run_silent(argv, NULL, 0, &exit_code) || exit_code != 0) {
+    fprintf(stderr, "Errore remix ffmpeg\n");
+    return 1;
+  }
+  g_ort = OrtGetApiBase()->GetApi(ORT_API_VERSION);
+  OrtEnv *env;
+  check(g_ort->CreateEnv(ORT_LOGGING_LEVEL_WARNING, "BeatThis", &env));
+  OrtSessionOptions *opts;
+  check(g_ort->CreateSessionOptions(&opts));
+  check(g_ort->SetIntraOpNumThreads(opts, 4));
+  check(g_ort->SetSessionGraphOptimizationLevel(opts, ORT_ENABLE_BASIC));
+  check(g_ort->DisableCpuMemArena(opts));
+  check(g_ort->DisableMemPattern(opts));
+  OrtMemoryInfo *mem;
+  check(
+      g_ort->CreateCpuMemoryInfo(OrtDeviceAllocator, OrtMemTypeDefault, &mem));
+  extract_beats_onnx(env, opts, mem, model_arg, tmp_mix, song_dir, tmp_dir);
+  unlink(tmp_mix);
+  g_ort->ReleaseMemoryInfo(mem);
+  g_ort->ReleaseSessionOptions(opts);
+  g_ort->ReleaseEnv(env);
+  return 0;
 }
 int main(int argc, char **argv) {
 #ifdef _WIN32
-const char *tmp_dir = getenv("TEMP");
-if (!tmp_dir)
-tmp_dir = ".";
+  const char *tmp_dir = getenv("TEMP");
+  if (!tmp_dir)
+    tmp_dir = ".";
 #else
-const char *tmp_dir = "/tmp";
+  const char *tmp_dir = "/tmp";
 #endif
-if (argc >= 4 && strcmp(argv[1], "--beats-only") == 0) {
-return run_beats_only(argv[2], argv[3], tmp_dir);
-}
-if (argc < 4) {
-fprintf(stderr, "Uso: %s <modello.onnx>  <out_dir>\n", argv[0]);
-fprintf(stderr, "     %s --beats-only <modello.onnx> <cartella_stems>\n", argv[0]);
-return 1;
-}
-const char *model_arg = argv[1];
-const char *input_arg = argv[2];
-const char *outdir_arg = argv[3];
+  if (argc >= 4 && strcmp(argv[1], "--beats-only") == 0) {
+    return run_beats_only(argv[2], argv[3], tmp_dir);
+  }
+  if (argc < 4) {
+    fprintf(stderr, "Uso: %s <modello.onnx> <input_audio> <out_dir>\n",
+            argv[0]);
+    fprintf(stderr, "     %s --beats-only <modello.onnx> <cartella_stems>\n",
+            argv[0]);
+    return 1;
+  }
+  const char *model_arg = argv[1];
+  const char *input_arg = argv[2];
+  const char *outdir_arg = argv[3];
 #ifdef _WIN32
-_mkdir(outdir_arg);
+  mkdir(outdir_arg);
 #else
-char mk_cmd[1024];
-snprintf(mk_cmd, sizeof(mk_cmd), "mkdir -p %c%s%c", 34, outdir_arg, 34);
-if (system(mk_cmd) != 0)
-return 1;
+  char *mk_argv[] = {"mkdir", "-p", (char *)outdir_arg, NULL};
+  int mk_exit = -1;
+  if (!proc_run_silent(mk_argv, NULL, 0, &mk_exit) || mk_exit != 0)
+    return 1;
 #endif
-char tmp_wav[512];
-snprintf(tmp_wav, sizeof(tmp_wav), "%s/stem_in_%d.wav", tmp_dir, getpid());
-char cmd[1536];
-snprintf(cmd, sizeof(cmd),
-"ffmpeg -y -v error -i %c%s%c -ar 44100 -ac 2 -c:a pcm_f32le %c%s%c",
-34, input_arg, 34, 34, tmp_wav, 34);
-if (system(cmd) != 0) {
-fprintf(stderr, "[ERRORE] Decodifica ffmpeg fallita: %s\n", input_arg);
-return 1;
-}
-SF_INFO info = {0};
-SNDFILE *in = sf_open(tmp_wav, SFM_READ, &info);
-if (!in || info.channels != CHANNELS) {
-unlink(tmp_wav);
-return 1;
-}
-g_ort = OrtGetApiBase()->GetApi(ORT_API_VERSION);
-OrtEnv *env;
-check(g_ort->CreateEnv(ORT_LOGGING_LEVEL_WARNING, "Demucs", &env));
-OrtSessionOptions *opts;
-check(g_ort->CreateSessionOptions(&opts));
-check(g_ort->SetIntraOpNumThreads(opts, 4));
-check(g_ort->SetSessionGraphOptimizationLevel(opts, ORT_ENABLE_BASIC));
-check(g_ort->DisableCpuMemArena(opts));
-check(g_ort->DisableMemPattern(opts));
-OrtSession *sess;
+  char tmp_wav[512];
+  snprintf(tmp_wav, sizeof(tmp_wav), "%s/stem_in%d.wav", tmp_dir, getpid());
+  char *ff_argv[] = {
+      FFMPEG_BIN, "-y",  "-v", "error", "-i",        (char *)input_arg, "-ar",
+      "44100",    "-ac", "2",  "-c:a",  "pcm_f32le", tmp_wav,           NULL};
+  int ff_exit = -1;
+  if (!proc_run_silent(ff_argv, NULL, 0, &ff_exit) || ff_exit != 0) {
+    fprintf(stderr, "[ERRORE] Decodifica ffmpeg fallita: %s\n", input_arg);
+    return 1;
+  }
+  SF_INFO info = {0};
+  SNDFILE *in = sf_open(tmp_wav, SFM_READ, &info);
+  if (!in || info.channels != CHANNELS) {
+    unlink(tmp_wav);
+    return 1;
+  }
+  g_ort = OrtGetApiBase()->GetApi(ORT_API_VERSION);
+  OrtEnv *env;
+  check(g_ort->CreateEnv(ORT_LOGGING_LEVEL_WARNING, "Demucs", &env));
+  OrtSessionOptions *opts;
+  check(g_ort->CreateSessionOptions(&opts));
+  check(g_ort->SetIntraOpNumThreads(opts, 4));
+  check(g_ort->SetSessionGraphOptimizationLevel(opts, ORT_ENABLE_BASIC));
+  check(g_ort->DisableCpuMemArena(opts));
+  check(g_ort->DisableMemPattern(opts));
+  OrtSession *sess;
 #ifdef _WIN32
-wchar_t wmodel[1024];
-mbstowcs(wmodel, model_arg, 1024);
-check(g_ort->CreateSession(env, wmodel, opts, &sess));
+  wchar_t wmodel[1024];
+  mbstowcs(wmodel, model_arg, 1024);
+  check(g_ort->CreateSession(env, wmodel, opts, &sess));
 #else
-check(g_ort->CreateSession(env, model_arg, opts, &sess));
+  check(g_ort->CreateSession(env, model_arg, opts, &sess));
 #endif
-int num_stems = 4;
-OrtTypeInfo *out_type_info = NULL;
-if (g_ort->SessionGetOutputTypeInfo(sess, 0, &out_type_info) == NULL && out_type_info) {
-const OrtTensorTypeAndShapeInfo *tensor_info = NULL;
-if (g_ort->CastTypeInfoToTensorInfo(out_type_info, &tensor_info) == NULL && tensor_info) {
-int64_t out_dims[4] = {0, 0, 0, 0};
-if (g_ort->GetDimensions(tensor_info, out_dims, 4) == NULL) {
-if (out_dims[1] == 6) {
-num_stems = 6;
-}
-}
-}
-g_ort->ReleaseTypeInfo(out_type_info);
-}
-const char *names[MAX_STEMS] = {
-"drums.wav", "bass.wav", "other.wav",
-"vocals.wav", "guitar.wav", "piano.wav"
-};
-SNDFILE *outs[MAX_STEMS] = {NULL};
-SF_INFO out_info = {.samplerate = 44100,
-.channels = CHANNELS,
-.format = SF_FORMAT_WAV | SF_FORMAT_PCM_16};
-char path[768];
-for (int s = 0; s < num_stems; s++) {
-snprintf(path, sizeof(path), "%s/%s", outdir_arg, names[s]);
-outs[s] = sf_open(path, SFM_WRITE, &out_info);
-if (!outs[s])
-return 1;
-}
-float *inter_in = malloc(CHUNK * CHANNELS * sizeof(float));
-float *planar_in = calloc(CHANNELS * CHUNK, sizeof(float));
-float *inter_out = malloc(CHUNK * CHANNELS * sizeof(float));
-OrtMemoryInfo *mem;
-check(g_ort->CreateCpuMemoryInfo(OrtDeviceAllocator, OrtMemTypeDefault, &mem));
-int64_t shape[3] = {1, CHANNELS, CHUNK};
-OrtValue *in_t = NULL;
-check(g_ort->CreateTensorWithDataAsOrtValue(
-mem, planar_in, CHANNELS * CHUNK * sizeof(float), shape, 3,
-ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT, &in_t));
-const char *in_names[1] = {"mix"};
-const char *out_names[1] = {"stems"};
-sf_count_t read_frames;
-long total_chunks = (info.frames + CHUNK - 1) / CHUNK;
-long done_chunks = 0;
-printf("PROG 0 %ld\n", total_chunks);
-fflush(stdout);
-while ((read_frames = sf_readf_float(in, inter_in, CHUNK)) > 0) {
-memset(planar_in, 0, CHANNELS * CHUNK * sizeof(float));
-for (sf_count_t i = 0; i < read_frames; i++) {
-planar_in[i] = inter_in[i * 2];
-planar_in[CHUNK + i] = inter_in[i * 2 + 1];
-}
-OrtValue *out_t = NULL;
-check(g_ort->Run(sess, NULL, in_names, (const OrtValue *const *)&in_t, 1,
-out_names, 1, &out_t));
-float *out_data;
-check(g_ort->GetTensorMutableData(out_t, (void **)&out_data));
-for (int s = 0; s < num_stems; s++) {
-float *L = out_data + s * 2 * CHUNK, *R = L + CHUNK;
-for (sf_count_t i = 0; i < read_frames; i++) {
-inter_out[i * 2] = L[i];
-inter_out[i * 2 + 1] = R[i];
-}
-sf_writef_float(outs[s], inter_out, read_frames);
-}
-g_ort->ReleaseValue(out_t);
-done_chunks++;
-printf("PROG %ld %ld\n", done_chunks, total_chunks);
-fflush(stdout);
-}
-for (int s = 0; s < num_stems; s++)
-sf_close(outs[s]);
-sf_close(in);
-unlink(tmp_wav);
-free(inter_in);
-free(planar_in);
-free(inter_out);
-g_ort->ReleaseValue(in_t);
-g_ort->ReleaseSession(sess);
-extract_beats_onnx(env, opts, mem, model_arg, input_arg, outdir_arg, tmp_dir);
-g_ort->ReleaseMemoryInfo(mem);
-g_ort->ReleaseSessionOptions(opts);
-g_ort->ReleaseEnv(env);
-return 0;
+  int num_stems = 4;
+  OrtTypeInfo *out_type_info = NULL;
+  if (g_ort->SessionGetOutputTypeInfo(sess, 0, &out_type_info) == NULL &&
+      out_type_info) {
+    const OrtTensorTypeAndShapeInfo *tensor_info = NULL;
+    if (g_ort->CastTypeInfoToTensorInfo(out_type_info, &tensor_info) == NULL &&
+        tensor_info) {
+      int64_t out_dims[4] = {0, 0, 0, 0};
+      if (g_ort->GetDimensions(tensor_info, out_dims, 4) == NULL) {
+        if (out_dims[1] == 6) {
+          num_stems = 6;
+        }
+      }
+    }
+    g_ort->ReleaseTypeInfo(out_type_info);
+  }
+  const char *names[MAX_STEMS] = {"drums.wav",  "bass.wav",   "other.wav",
+                                  "vocals.wav", "guitar.wav", "piano.wav"};
+  SNDFILE *outs[MAX_STEMS] = {NULL};
+  SF_INFO out_info = {.samplerate = 44100,
+                      .channels = CHANNELS,
+                      .format = SF_FORMAT_WAV | SF_FORMAT_PCM_16};
+  char path[768];
+  for (int s = 0; s < num_stems; s++) {
+    snprintf(path, sizeof(path), "%s/%s", outdir_arg, names[s]);
+    outs[s] = sf_open(path, SFM_WRITE, &out_info);
+    if (!outs[s])
+      return 1;
+  }
+  float *inter_in = malloc(CHUNK * CHANNELS * sizeof(float));
+  float *planar_in = calloc(CHANNELS * CHUNK, sizeof(float));
+  float *inter_out = malloc(CHUNK * CHANNELS * sizeof(float));
+  OrtMemoryInfo *mem;
+  check(
+      g_ort->CreateCpuMemoryInfo(OrtDeviceAllocator, OrtMemTypeDefault, &mem));
+  int64_t shape[3] = {1, CHANNELS, CHUNK};
+  OrtValue *in_t = NULL;
+  check(g_ort->CreateTensorWithDataAsOrtValue(
+      mem, planar_in, CHANNELS * CHUNK * sizeof(float), shape, 3,
+      ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT, &in_t));
+  const char *in_names[1] = {"mix"};
+  const char *out_names[1] = {"stems"};
+  sf_count_t read_frames;
+  long total_chunks = (info.frames + CHUNK - 1) / CHUNK;
+  long done_chunks = 0;
+  printf("PROG 0 %ld\n", total_chunks);
+  fflush(stdout);
+  while ((read_frames = sf_readf_float(in, inter_in, CHUNK)) > 0) {
+    memset(planar_in, 0, CHANNELS * CHUNK * sizeof(float));
+    for (sf_count_t i = 0; i < read_frames; i++) {
+      planar_in[i] = inter_in[i * 2];
+      planar_in[CHUNK + i] = inter_in[i * 2 + 1];
+    }
+    OrtValue *out_t = NULL;
+    check(g_ort->Run(sess, NULL, in_names, (const OrtValue *const *)&in_t, 1,
+                     out_names, 1, &out_t));
+    float *out_data;
+    check(g_ort->GetTensorMutableData(out_t, (void **)&out_data));
+    for (int s = 0; s < num_stems; s++) {
+      float *L = out_data + s * 2 * CHUNK, *R = L + CHUNK;
+      for (sf_count_t i = 0; i < read_frames; i++) {
+        inter_out[i * 2] = L[i];
+        inter_out[i * 2 + 1] = R[i];
+      }
+      sf_writef_float(outs[s], inter_out, read_frames);
+    }
+    g_ort->ReleaseValue(out_t);
+    done_chunks++;
+    printf("PROG %ld %ld\n", done_chunks, total_chunks);
+    fflush(stdout);
+  }
+  for (int s = 0; s < num_stems; s++)
+    sf_close(outs[s]);
+  sf_close(in);
+  unlink(tmp_wav);
+  free(inter_in);
+  free(planar_in);
+  free(inter_out);
+  g_ort->ReleaseValue(in_t);
+  g_ort->ReleaseSession(sess);
+  extract_beats_onnx(env, opts, mem, model_arg, input_arg, outdir_arg, tmp_dir);
+  g_ort->ReleaseMemoryInfo(mem);
+  g_ort->ReleaseSessionOptions(opts);
+  g_ort->ReleaseEnv(env);
+  return 0;
 }

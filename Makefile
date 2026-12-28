@@ -27,16 +27,19 @@ ST_LIBS    = $(shell pkg-config --libs soundtouch 2>/dev/null || echo "-lSoundTo
 
 ifeq ($(OS),Windows_NT)
     EXT = .exe
+    CLI_LDFLAGS = $(GTK_LIBS) -lsndfile -mwindows -lm
     GUI_LDFLAGS = -mwindows -lsndfile $(ST_LIBS) -lm
     ORT_INC = -I/ucrt64/include/onnxruntime -I./ort/include
     ORT_LIB = -L/ucrt64/lib -L./ort/lib -lonnxruntime
 else ifeq ($(UNAME_S),Darwin)
     EXT =
+    CLI_LDFLAGS = $(GTK_LIBS) -L/opt/homebrew/lib -L/usr/local/lib -lsndfile -lpthread -lm
     GUI_LDFLAGS = -L/opt/homebrew/lib -L/usr/local/lib -lsndfile $(ST_LIBS) -lpthread -lm
     ORT_INC = -I/opt/homebrew/include/onnxruntime -I/usr/local/include/onnxruntime
     ORT_LIB = -L/opt/homebrew/lib -L/usr/local/lib -lonnxruntime -Wl,-rpath,@executable_path
 else
     EXT =
+    CLI_LDFLAGS = $(GTK_LIBS) -L/usr/lib/aarch64-linux-gnu -L/usr/lib/x86_64-linux-gnu -lsndfile -ldl -lpthread -lm
     GUI_LDFLAGS = -L/usr/lib/aarch64-linux-gnu -L/usr/lib/x86_64-linux-gnu -lsndfile $(ST_LIBS) -ldl -lpthread -lm
     ORT_INC = -I/usr/local/include
     ORT_LIB = -L/usr/local/lib -lonnxruntime
@@ -49,14 +52,14 @@ C_SRCS = gui.c dialogs_ui.c split_dlg.c deck_ui.c pitch_ui.c chord_grid_ui.c \
          lyrics_sync_ui.c lrc_engine.c lyrics_ui.c lyrics_net.c \
          bass_pitch.c bass_score.c bass_score_ui.c bass_glyphs.c bass_draw.c bass_pdf.c bass_mxml.c \
          mixer_ui.c player.c stem_store.c metro_gen.c library.c \
-         analyzer_bpm.c analyzer_key.c state.c exporter.c models_ui.c updater.c
+         analyzer_bpm.c analyzer_key.c state.c exporter.c models_ui.c updater.c proc_silent.c
 
 C_OBJS = $(C_SRCS:.c=.o)
 
 all: $(CLI_BIN) $(GUI_BIN)
 
-$(CLI_BIN): main.c
-	$(CC) $(CFLAGS) $(ORT_INC) main.c -o $(CLI_BIN) $(ORT_LIB) -lsndfile -lm
+$(CLI_BIN): main.c proc_silent.c
+	$(CC) $(CFLAGS) $(GTK_CFLAGS) $(ORT_INC) main.c proc_silent.c -o $(CLI_BIN) $(CLI_LDFLAGS) $(ORT_LIB)
 
 %.o: %.c
 	$(CC) $(CFLAGS) $(GTK_CFLAGS) $(ORT_INC) -c $< -o $@
