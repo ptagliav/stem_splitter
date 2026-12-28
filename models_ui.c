@@ -125,7 +125,7 @@ static gboolean on_progress_tick(gpointer data) {
       snprintf(msg, sizeof(msg), "Scaricamento %s: %.1f / %.1f MB (%.0f%%)",
                MODELS[idx].filename, (double)cur / (1024.0 * 1024.0),
                (double)tot / (1024.0 * 1024.0), frac * 100.0);
-      gtk_progress_bar_set_text(GTK_PROGRESS_BAR(prog_bar), msg);
+      gtk_progress_bar_set_text(GTK_PROGRESS_BAR(prog_bar), msg); if (win) gtk_widget_queue_draw(win);
     }
   }
   return G_SOURCE_CONTINUE;
@@ -225,7 +225,7 @@ static gboolean on_task_finished_ui(gpointer data) {
   if (prog_bar) {
     gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(prog_bar),
                                   msg->ok ? 1.0 : 0.0);
-    gtk_progress_bar_set_text(GTK_PROGRESS_BAR(prog_bar), msg->summary);
+    gtk_progress_bar_set_text(GTK_PROGRESS_BAR(prog_bar), msg->summary); if (win) gtk_widget_queue_draw(win);
   }
   g_free(msg);
   return G_SOURCE_REMOVE;

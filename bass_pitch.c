@@ -234,7 +234,7 @@ bool bass_pitch_analyze_song_onnx(const float *bass_44k,
     ort->ReleaseEnv(env);
     return false;
   }
-  if (!bp_ok(ort, ort->SetIntraOpNumThreads(opts, 4)) ||
+  if (!bp_ok(ort, ort->SetIntraOpNumThreads(opts, 1)) ||
       !bp_ok(ort,
              ort->SetSessionGraphOptimizationLevel(opts, ORT_ENABLE_BASIC)) ||
       !bp_ok(ort, ort->DisableCpuMemArena(opts)) ||
