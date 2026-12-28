@@ -127,7 +127,7 @@ GtkWidget *lyrics_sync_create_widget(GtkWindow *win_to_hide) {
     GtkWidget *vb = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6), *rb = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6), *sc = gtk_scrolled_window_new(NULL, NULL);
     ent_artist = gtk_entry_new(); gtk_entry_set_placeholder_text(GTK_ENTRY(ent_artist), "Artista");
     ent_title  = gtk_entry_new(); gtk_entry_set_placeholder_text(GTK_ENTRY(ent_title), "Titolo");
-    GtkWidget *bw = gtk_button_new_with_label("🌐 Cerca Online"), *b_exp = gtk_button_new_with_label("💾 Spartito"), *bq = gtk_button_new_with_label("Quit");
+    GtkWidget *bw = gtk_button_new_with_label("Cerca Online"), *b_exp = gtk_button_new_with_label("Spartito"), *bq = gtk_button_new_with_label("Quit");
     g_signal_connect(bw, "clicked", G_CALLBACK(on_fetch), NULL);
     g_signal_connect(b_exp, "clicked", G_CALLBACK(on_export_sb), NULL);
     g_signal_connect(bq, "clicked", G_CALLBACK(on_quit_w), NULL);
@@ -136,7 +136,7 @@ GtkWidget *lyrics_sync_create_widget(GtkWindow *win_to_hide) {
 
     GtkWidget *r_st = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
     st_lbl = gtk_label_new("Testo sincronizzato"); gtk_widget_set_halign(st_lbl, GTK_ALIGN_START);
-    GtkWidget *b_here = gtk_button_new_with_label("📍 Qui"), *bm = gtk_button_new_with_label("-0.5s"), *bp = gtk_button_new_with_label("+0.5s");
+    GtkWidget *b_here = gtk_button_new_with_label("Qui"), *bm = gtk_button_new_with_label("-0.5s"), *bp = gtk_button_new_with_label("+0.5s");
     g_signal_connect(b_here, "clicked", G_CALLBACK(on_align_here), NULL);
     g_signal_connect(bm, "clicked", G_CALLBACK(on_nudge), (gpointer)(intptr_t)-500);
     g_signal_connect(bp, "clicked", G_CALLBACK(on_nudge), (gpointer)(intptr_t)500);

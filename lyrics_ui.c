@@ -100,7 +100,7 @@ void lyrics_init(GtkWindow *parent) {
     gtk_entry_set_placeholder_text(GTK_ENTRY(ent_artist), "Artista / Gruppo");
     ent_title = gtk_entry_new();
     gtk_entry_set_placeholder_text(GTK_ENTRY(ent_title), "Titolo brano");
-    btn_web = gtk_button_new_with_label("🌐 Cerca Online");
+    btn_web = gtk_button_new_with_label("Cerca Online");
     g_signal_connect(btn_web, "clicked", G_CALLBACK(on_fetch_web), NULL);
 
     gtk_box_pack_start(GTK_BOX(r_search), ent_artist, TRUE, TRUE, 0);

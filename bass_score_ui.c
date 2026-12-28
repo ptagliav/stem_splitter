@@ -88,9 +88,9 @@ void bass_score_init(GtkWindow *parent) {
     g_signal_connect(win, "delete-event", G_CALLBACK(gtk_widget_hide_on_delete), NULL);
 
     GtkWidget *vb = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6), *top = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
-    GtkWidget *btn_re   = gtk_button_new_with_label("🔄 Ricalcola");
-    GtkWidget *btn_mxml = gtk_button_new_with_label("🎼 Esporta MusicXML...");
-    GtkWidget *btn_pdf  = gtk_button_new_with_label("🖨️ Esporta PDF...");
+    GtkWidget *btn_re   = gtk_button_new_with_label("Ricalcola");
+    GtkWidget *btn_mxml = gtk_button_new_with_label("Esporta MusicXML...");
+    GtkWidget *btn_pdf  = gtk_button_new_with_label("Esporta PDF...");
     GtkWidget *btn_quit = gtk_button_new_with_label("Quit");
     g_signal_connect(btn_re,   "clicked", G_CALLBACK(on_reanalyze), NULL);
     g_signal_connect(btn_mxml, "clicked", G_CALLBACK(on_export_mxml), NULL);
