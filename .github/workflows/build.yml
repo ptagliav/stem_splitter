@@ -104,6 +104,8 @@ jobs:
         run: |
           mkdir -p win_pkg/onnx_out win_pkg/share/glib-2.0/schemas win_pkg/share/icons win_pkg/lib
           cp stem_splitter.exe gui_splitter.exe /ucrt64/bin/curl.exe /ucrt64/bin/ffmpeg.exe onnxruntime-win-x64-1.20.1/lib/onnxruntime*.dll win_pkg/
+          mkdir -p win_pkg/onnx_out win_pkg/share/glib-2.0/schemas win_pkg/share/icons win_pkg/lib win_pkg/ssl
+          cp /ucrt64/etc/ssl/certs/ca-bundle.crt win_pkg/ssl/ 2>/dev/null || true
           for pass in 1 2; do
             ldd win_pkg/*.exe win_pkg/*.dll 2>/dev/null | awk '/\/ucrt64\/bin\// {print $3}' | sort -u | xargs -r cp -f -t win_pkg/ || true
           done

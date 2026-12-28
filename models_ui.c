@@ -130,11 +130,28 @@ static gboolean on_progress_tick(gpointer data) {
   return G_SOURCE_CONTINUE;
 }
 
+static void get_curl_args_prefix(gchar **argv, int *argc) {
+  argv[(*argc)++] = CURL_BIN;
+#ifdef _WIN32
+  if (g_file_test("ssl/ca-bundle.crt", G_FILE_TEST_EXISTS)) {
+    argv[(*argc)++] = "--cacert";
+    argv[(*argc)++] = "ssl/ca-bundle.crt";
+  }
+#endif
+}
+
 static gint64 fetch_remote_content_length(const char *repo_path) {
   char full_url[768];
   snprintf(full_url, sizeof(full_url), "%s/%s", HF_HOST, repo_path);
 
-  gchar *argv[] = {CURL_BIN, "-sIL", "--connect-timeout", "8", full_url, NULL};
+  gchar *argv[12];
+  int argc = 0;
+  get_curl_args_prefix(argv, &argc);
+  argv[argc++] = "-sIL";
+  argv[argc++] = "--connect-timeout";
+  argv[argc++] = "8";
+  argv[argc++] = full_url;
+  argv[argc] = NULL;
 
   gchar *std_out = NULL;
   gint exit_status = -1;
@@ -171,19 +188,42 @@ static bool download_single_model(int idx) {
   snprintf(full_url, sizeof(full_url), "%s/%s", HF_HOST, MODELS[idx].repo_path);
   g_unlink(part_path);
 
-  gchar *argv[] = {CURL_BIN, "-fL", "--connect-timeout", "15", "-o", part_path,
-                   full_url, NULL};
+  gchar *argv[16];
+  int argc = 0;
+  get_curl_args_prefix(argv, &argc);
+  argv[argc++] = "-fL";
+  argv[argc++] = "--connect-timeout";
+  argv[argc++] = "15";
+  argv[argc++] = "-o";
+  argv[argc++] = part_path;
+  argv[argc++] = full_url;
+  argv[argc] = NULL;
 
+  gchar *std_err = NULL;
+  GError *err = NULL;
   gint exit_status = -1;
   bool spawned = g_spawn_sync(NULL, argv, NULL,
-                              G_SPAWN_SEARCH_PATH | G_SPAWN_STDOUT_TO_DEV_NULL |
-                                  G_SPAWN_STDERR_TO_DEV_NULL,
-                              NULL, NULL, NULL, NULL, &exit_status, NULL);
+                              G_SPAWN_SEARCH_PATH | G_SPAWN_STDOUT_TO_DEV_NULL,
+                              NULL, NULL, NULL, &std_err, &exit_status, &err);
 
-  if (spawned && exit_status == 0 && get_file_size(part_path) > 1024) {
+  if (!spawned) {
+    fprintf(stderr, "[ModelsDL] Spawn fallito: %s\n",
+            err ? err->message : "unknown");
+    if (err)
+      g_error_free(err);
+    g_free(std_err);
+    return false;
+  }
+
+  if (exit_status == 0 && get_file_size(part_path) > 1024) {
     g_rename(part_path, final_path);
+    g_free(std_err);
     return true;
   }
+
+  fprintf(stderr, "[ModelsDL] curl exit=%d: %s\n", exit_status,
+          std_err ? std_err : "");
+  g_free(std_err);
   g_unlink(part_path);
   return false;
 }
