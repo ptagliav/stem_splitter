@@ -10,11 +10,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-#ifdef _WIN32
-#include <shellapi.h>
-#include <windows.h>
-#endif
-
 static GtkWidget *win, *draw_area;
 
 void bass_score_show(void) {
@@ -78,11 +73,11 @@ static void on_reanalyze(GtkButton *b, gpointer d) {
 }
 
 static void open_exported_file(const char *path) {
-    char *uri = g_filename_to_uri(path, NULL, NULL);
-    if (uri) {
-        g_app_info_launch_default_for_uri(uri, NULL, NULL);
-        g_free(uri);
-    }
+  char *uri = g_filename_to_uri(path, NULL, NULL);
+  if (uri) {
+    g_app_info_launch_default_for_uri(uri, NULL, NULL);
+    g_free(uri);
+  }
 }
 
 static void run_export(bool is_pdf) {
