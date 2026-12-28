@@ -8,44 +8,17 @@
 #include <stdio.h>
 #include <string.h>
 
-static GtkWidget *main_parent, *lib_dlg, *busy_win, *busy_lbl, *busy_spinner;
+static GtkWidget *lib_dlg;
 static GtkWidget *btn_edit, *btn_del, *btn_exp, *list_box;
 static GtkLabel *st_lbl;
 static SongLoadedCb loaded_cb;
 static char active_folder[256] = {0};
 
 static void show_busy_popup(bool show, const char *msg) {
-  if (!GTK_IS_WIDGET(busy_win))
-    return;
-
-  if (show) {
-    if (msg) {
-      gtk_label_set_text(GTK_LABEL(busy_lbl), msg);
-      if (GTK_IS_LABEL(st_lbl))
-        gtk_label_set_text(st_lbl, msg);
-    }
-    GtkWindow *transient =
-        (GTK_IS_WIDGET(lib_dlg) && gtk_widget_get_visible(lib_dlg))
-            ? GTK_WINDOW(lib_dlg)
-            : GTK_WINDOW(main_parent);
-    gtk_window_set_transient_for(GTK_WINDOW(busy_win), transient);
-    gtk_window_set_modal(GTK_WINDOW(busy_win), TRUE);
-    gtk_spinner_start(GTK_SPINNER(busy_spinner));
-    gtk_widget_show_all(busy_win);
-    gtk_window_present(GTK_WINDOW(busy_win));
-
-    for (int i = 0; i < 8; i++) {
-      while (gtk_events_pending())
-        gtk_main_iteration();
-    }
-    gdk_display_flush(gdk_display_get_default());
-  } else {
-    gtk_spinner_stop(GTK_SPINNER(busy_spinner));
-    gtk_window_set_modal(GTK_WINDOW(busy_win), FALSE);
-    gtk_widget_hide(busy_win);
+  if (show && msg && GTK_IS_LABEL(st_lbl)) {
+    gtk_label_set_text(st_lbl, msg);
     while (gtk_events_pending())
       gtk_main_iteration();
-    gdk_display_flush(gdk_display_get_default());
   }
 }
 
@@ -86,6 +59,8 @@ static void reselect_folder_row(const char *target_folder) {
 }
 
 static void on_select(GtkListBox *b, GtkListBoxRow *r, gpointer d) {
+  (void)b;
+  (void)d;
   gtk_widget_set_sensitive(btn_edit, r != NULL);
   gtk_widget_set_sensitive(btn_del, r != NULL);
   const char *f = sel_folder();
@@ -136,6 +111,8 @@ static void on_split_finished(const char *out_dir) {
 }
 
 static void on_export(GtkButton *b, gpointer d) {
+  (void)b;
+  (void)d;
   SongMeta m = {0};
   if (*active_folder)
     library_get_meta(active_folder, &m);
@@ -143,6 +120,8 @@ static void on_export(GtkButton *b, gpointer d) {
 }
 
 static void on_edit(GtkButton *b, gpointer d) {
+  (void)b;
+  (void)d;
   const char *f = sel_folder();
   if (!f)
     return;
@@ -166,9 +145,15 @@ static void on_edit(GtkButton *b, gpointer d) {
   }
 }
 
-static void on_quit_lib(GtkButton *b, gpointer d) { gtk_widget_hide(lib_dlg); }
+static void on_quit_lib(GtkButton *b, gpointer d) {
+  (void)b;
+  (void)d;
+  gtk_widget_hide(lib_dlg);
+}
 
 static void on_delete(GtkButton *b, gpointer d) {
+  (void)b;
+  (void)d;
   const char *f = sel_folder();
   if (!f)
     return;
@@ -194,29 +179,9 @@ static void on_delete(GtkButton *b, gpointer d) {
 
 void dialogs_init(GtkWindow *parent, GtkLabel *status_lbl,
                   SongLoadedCb on_loaded) {
-  main_parent = GTK_WIDGET(parent);
   st_lbl = status_lbl;
   loaded_cb = on_loaded;
   split_dlg_init(parent, status_lbl, on_split_finished);
-
-  busy_win = gtk_dialog_new();
-  gtk_window_set_title(GTK_WINDOW(busy_win), "Elaborazione in corso");
-  gtk_window_set_transient_for(GTK_WINDOW(busy_win), parent);
-  gtk_window_set_modal(GTK_WINDOW(busy_win), FALSE);
-  gtk_window_set_deletable(GTK_WINDOW(busy_win), FALSE);
-  gtk_window_set_resizable(GTK_WINDOW(busy_win), FALSE);
-  gtk_window_set_default_size(GTK_WINDOW(busy_win), 360, 90);
-  g_signal_connect(busy_win, "delete-event", G_CALLBACK(gtk_true), NULL);
-
-  GtkWidget *content = gtk_dialog_get_content_area(GTK_DIALOG(busy_win));
-  GtkWidget *busy_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 14);
-  gtk_container_set_border_width(GTK_CONTAINER(busy_box), 18);
-  busy_spinner = gtk_spinner_new();
-  gtk_widget_set_size_request(busy_spinner, 28, 28);
-  busy_lbl = gtk_label_new("Caricamento tracce in corso...");
-  gtk_box_pack_start(GTK_BOX(busy_box), busy_spinner, FALSE, FALSE, 0);
-  gtk_box_pack_start(GTK_BOX(busy_box), busy_lbl, TRUE, TRUE, 0);
-  gtk_container_add(GTK_CONTAINER(content), busy_box);
 
   lib_dlg = gtk_window_new(GTK_WINDOW_TOPLEVEL);
   gtk_window_set_title(GTK_WINDOW(lib_dlg), "Libreria Brani Splittati");
