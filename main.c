@@ -41,8 +41,7 @@ static bool file_exists(const char *path) {
 static void extract_beats_onnx(OrtEnv *env, OrtSessionOptions *opts,
                                OrtMemoryInfo *mem,
                                const char *demucs_model_path,
-                               const char *input_audio_path,
-                               const char *out_dir, const char *tmp_dir) {
+                               const char *wav44_path, const char *out_dir) {
   char model_dir[768] = ".";
   const char *slash1 = strrchr(demucs_model_path, '/');
   const char *slash2 = strrchr(demucs_model_path, '\\');
@@ -64,24 +63,46 @@ static void extract_beats_onnx(OrtEnv *env, OrtSessionOptions *opts,
     return;
   }
 
-  char tmp_22k[512];
-  snprintf(tmp_22k, sizeof(tmp_22k), "%s/stem_22k_%d.wav", tmp_dir, getpid());
-  char *ff_argv[] = {
-      FFMPEG_BIN, "-y",    "-v",  "error", "-i",   (char *)input_audio_path,
-      "-ar",      "22050", "-ac", "1",     "-c:a", "pcm_f32le",
-      tmp_22k,    NULL};
-  int exit_code = -1;
-  if (!proc_run_silent(ff_argv, NULL, 0, &exit_code) || exit_code != 0) {
-    fprintf(stderr, "[BEATS] Errore ffmpeg 22kHz su: %s\n", input_audio_path);
+  SF_INFO info44 = {0};
+  SNDFILE *in44 = sf_open(wav44_path, SFM_READ, &info44);
+  if (!in44 || info44.frames <= 0 || info44.channels < 1) {
+    if (in44)
+      sf_close(in44);
+    fprintf(stderr, "[BEATS] Impossibile leggere WAV 44.1kHz: %s\n",
+            wav44_path);
     return;
   }
 
-  SF_INFO info22 = {0};
-  SNDFILE *in22 = sf_open(tmp_22k, SFM_READ, &info22);
-  if (!in22 || info22.frames <= 0) {
-    if (in22)
-      sf_close(in22);
-    unlink(tmp_22k);
+  sf_count_t total_22k = info44.frames / 2;
+  float *mono_22k =
+      malloc((size_t)(total_22k > 0 ? total_22k : 1) * sizeof(float));
+  float *tmp_stereo = malloc(65536 * (size_t)info44.channels * sizeof(float));
+  if (!mono_22k || !tmp_stereo) {
+    free(mono_22k);
+    free(tmp_stereo);
+    sf_close(in44);
+    return;
+  }
+
+  sf_count_t pos22 = 0, rd = 0;
+  int ch = info44.channels;
+  while ((rd = sf_readf_float(in44, tmp_stereo, 65536)) > 0) {
+    for (sf_count_t i = 0; i + 1 < rd && pos22 < total_22k; i += 2) {
+      float s0 = (ch >= 2)
+                     ? 0.5f * (tmp_stereo[i * ch] + tmp_stereo[i * ch + 1])
+                     : tmp_stereo[i * ch];
+      float s1 =
+          (ch >= 2)
+              ? 0.5f * (tmp_stereo[(i + 1) * ch] + tmp_stereo[(i + 1) * ch + 1])
+              : tmp_stereo[(i + 1) * ch];
+      mono_22k[pos22++] = 0.5f * (s0 + s1);
+    }
+  }
+  free(tmp_stereo);
+  sf_close(in44);
+
+  if (pos22 <= 2205) {
+    free(mono_22k);
     return;
   }
 
@@ -101,8 +122,7 @@ static void extract_beats_onnx(OrtEnv *env, OrtSessionOptions *opts,
       g_ort->ReleaseSession(sess_mel);
     if (sess_beat)
       g_ort->ReleaseSession(sess_beat);
-    sf_close(in22);
-    unlink(tmp_22k);
+    free(mono_22k);
     return;
   }
 
@@ -121,8 +141,7 @@ static void extract_beats_onnx(OrtEnv *env, OrtSessionOptions *opts,
   const sf_count_t STEP_SAMPLES = 22050 * 26;
   const double FPS = 50.0;
 
-  size_t max_est_frames =
-      (size_t)((double)info22.frames / 22050.0 * FPS) + 2048;
+  size_t max_est_frames = (size_t)((double)pos22 / 22050.0 * FPS) + 2048;
   float *all_beat_logits = malloc(max_est_frames * sizeof(float));
   float *all_down_logits = malloc(max_est_frames * sizeof(float));
   for (size_t i = 0; i < max_est_frames; i++) {
@@ -130,16 +149,16 @@ static void extract_beats_onnx(OrtEnv *env, OrtSessionOptions *opts,
     all_down_logits[i] = -100.0f;
   }
 
-  float *audio_buf = malloc(WIN_SAMPLES * sizeof(float));
   sf_count_t offset = 0;
   size_t total_valid_frames = 0;
 
-  while (offset < info22.frames) {
-    sf_seek(in22, offset, SEEK_SET);
-    sf_count_t n = sf_readf_float(in22, audio_buf, WIN_SAMPLES);
+  while (offset < pos22) {
+    sf_count_t n =
+        (pos22 - offset > WIN_SAMPLES) ? WIN_SAMPLES : (pos22 - offset);
     if (n < 2205)
       break;
 
+    float *audio_buf = mono_22k + offset;
     int64_t wav_shape[2] = {1, (int64_t)n};
     OrtValue *wav_t = NULL;
     check(g_ort->CreateTensorWithDataAsOrtValue(
@@ -187,8 +206,7 @@ static void extract_beats_onnx(OrtEnv *env, OrtSessionOptions *opts,
 
     size_t base_frame = (size_t)llround(((double)offset / 22050.0) * FPS);
     int64_t trim_start = (offset == 0) ? 0 : 10;
-    int64_t trim_end =
-        (offset + n >= info22.frames) ? n_frames : (n_frames - 10);
+    int64_t trim_end = (offset + n >= pos22) ? n_frames : (n_frames - 10);
 
     for (int64_t f = trim_start; f < trim_end; f++) {
       size_t g_idx = base_frame + (size_t)f;
@@ -203,7 +221,7 @@ static void extract_beats_onnx(OrtEnv *env, OrtSessionOptions *opts,
     g_ort->ReleaseValue(b_outs[0]);
     g_ort->ReleaseValue(b_outs[1]);
 
-    if (offset + n >= info22.frames)
+    if (offset + n >= pos22)
       break;
     offset += STEP_SAMPLES;
   }
@@ -301,11 +319,9 @@ static void extract_beats_onnx(OrtEnv *env, OrtSessionOptions *opts,
     fclose(bf);
     printf("Generato %s (%zu beat)\n", beats_file, n_beats);
   }
-
-  free(audio_buf);
+  free(mono_22k);
   free(all_beat_logits);
   free(all_down_logits);
-
   check(g_ort->AllocatorFree(alloc, mel_in_name));
   check(g_ort->AllocatorFree(alloc, mel_out_name));
   check(g_ort->AllocatorFree(alloc, beat_in_name));
@@ -313,8 +329,6 @@ static void extract_beats_onnx(OrtEnv *env, OrtSessionOptions *opts,
   check(g_ort->AllocatorFree(alloc, beat_out_name1));
   g_ort->ReleaseSession(sess_mel);
   g_ort->ReleaseSession(sess_beat);
-  sf_close(in22);
-  unlink(tmp_22k);
 }
 static int run_beats_only(const char *model_arg, const char *song_dir,
                           const char *tmp_dir) {
@@ -364,7 +378,7 @@ static int run_beats_only(const char *model_arg, const char *song_dir,
   OrtMemoryInfo *mem;
   check(
       g_ort->CreateCpuMemoryInfo(OrtDeviceAllocator, OrtMemTypeDefault, &mem));
-  extract_beats_onnx(env, opts, mem, model_arg, tmp_mix, song_dir, tmp_dir);
+  extract_beats_onnx(env, opts, mem, model_arg, tmp_mix, song_dir);
   unlink(tmp_mix);
   g_ort->ReleaseMemoryInfo(mem);
   g_ort->ReleaseSessionOptions(opts);
@@ -507,13 +521,13 @@ int main(int argc, char **argv) {
   for (int s = 0; s < num_stems; s++)
     sf_close(outs[s]);
   sf_close(in);
-  unlink(tmp_wav);
   free(inter_in);
   free(planar_in);
   free(inter_out);
   g_ort->ReleaseValue(in_t);
   g_ort->ReleaseSession(sess);
-  extract_beats_onnx(env, opts, mem, model_arg, input_arg, outdir_arg, tmp_dir);
+  extract_beats_onnx(env, opts, mem, model_arg, tmp_wav, outdir_arg);
+  unlink(tmp_wav);
   g_ort->ReleaseMemoryInfo(mem);
   g_ort->ReleaseSessionOptions(opts);
   g_ort->ReleaseEnv(env);
