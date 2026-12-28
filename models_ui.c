@@ -232,21 +232,6 @@ typedef struct {
   char summary[512];
 } TaskDoneMsg;
 
-static gboolean on_task_finished_ui(gpointer data) {
-  TaskDoneMsg *msg = (TaskDoneMsg *)data;
-  busy = false;
-  active_idx = -1;
-  set_controls_sensitive(true);
-  refresh_all_rows();
-  if (prog_bar) {
-    gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(prog_bar),
-                                  msg->ok ? 1.0 : 0.0);
-    gtk_progress_bar_set_text(GTK_PROGRESS_BAR(prog_bar), msg->summary); if (win) gtk_widget_queue_draw(win);
-  }
-  g_free(msg);
-  return G_SOURCE_REMOVE;
-}
-
 static gpointer worker_thread_fn(gpointer data) {
   TaskArg *arg = (TaskArg *)data;
   TaskDoneMsg *res = g_new0(TaskDoneMsg, 1);

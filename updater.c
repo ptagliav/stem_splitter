@@ -142,7 +142,7 @@ static gpointer app_check_worker(gpointer data) {
   }
   free(json_buf);
 
-  g_idle_add(on_app_check_ui, res);
+  g_idle_add_full(G_PRIORITY_HIGH_IDLE, on_app_check_ui, res, NULL); g_main_context_wakeup(NULL);
   return NULL;
 }
 
