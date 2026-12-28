@@ -86,6 +86,7 @@ jobs:
             mingw-w64-ucrt-x86_64-libsndfile
             mingw-w64-ucrt-x86_64-soundtouch
             mingw-w64-ucrt-x86_64-ffmpeg
+            mingw-w64-ucrt-x86_64-curl
             make
             zip
             unzip
@@ -102,7 +103,7 @@ jobs:
       - name: Package Windows (Standalone Bundle)
         run: |
           mkdir -p win_pkg/onnx_out win_pkg/share/glib-2.0/schemas win_pkg/share/icons win_pkg/lib
-          cp stem_splitter.exe gui_splitter.exe /ucrt64/bin/ffmpeg.exe onnxruntime-win-x64-1.20.1/lib/onnxruntime*.dll win_pkg/
+          cp stem_splitter.exe gui_splitter.exe /ucrt64/bin/curl.exe /ucrt64/bin/ffmpeg.exe onnxruntime-win-x64-1.20.1/lib/onnxruntime*.dll win_pkg/
           for pass in 1 2; do
             ldd win_pkg/*.exe win_pkg/*.dll 2>/dev/null | awk '/\/ucrt64\/bin\// {print $3}' | sort -u | xargs -r cp -f -t win_pkg/ || true
           done

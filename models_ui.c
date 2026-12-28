@@ -131,31 +131,31 @@ static gboolean on_progress_tick(gpointer data) {
 }
 
 static gint64 fetch_remote_content_length(const char *repo_path) {
-  char full_url[768], cmd[1024];
+  char full_url[768];
   snprintf(full_url, sizeof(full_url), "%s/%s", HF_HOST, repo_path);
-  snprintf(cmd, sizeof(cmd), "%s -sIL --connect-timeout 8 \"%s\"", CURL_BIN,
-           full_url);
-#ifdef _WIN32
-  FILE *fp = _popen(cmd, "r");
-#else
-  FILE *fp = popen(cmd, "r");
-#endif
-  if (!fp)
-    return -1;
-  char line[512];
+
+  gchar *argv[] = {CURL_BIN, "-sIL", "--connect-timeout", "8", full_url, NULL};
+
+  gchar *std_out = NULL;
+  gint exit_status = -1;
   gint64 last_len = -1;
-  while (fgets(line, sizeof(line), fp)) {
-    if (g_ascii_strncasecmp(line, "content-length:", 15) == 0) {
-      gint64 v = g_ascii_strtoll(line + 15, NULL, 10);
-      if (v > 0)
-        last_len = v;
+
+  if (g_spawn_sync(NULL, argv, NULL,
+                   G_SPAWN_SEARCH_PATH | G_SPAWN_STDERR_TO_DEV_NULL, NULL, NULL,
+                   &std_out, NULL, &exit_status, NULL)) {
+    if (std_out && exit_status == 0) {
+      char **lines = g_strsplit(std_out, "\n", -1);
+      for (int i = 0; lines && lines[i]; i++) {
+        if (g_ascii_strncasecmp(lines[i], "content-length:", 15) == 0) {
+          gint64 v = g_ascii_strtoll(lines[i] + 15, NULL, 10);
+          if (v > 0)
+            last_len = v;
+        }
+      }
+      g_strfreev(lines);
     }
+    g_free(std_out);
   }
-#ifdef _WIN32
-  _pclose(fp);
-#else
-  pclose(fp);
-#endif
   return last_len;
 }
 
@@ -165,16 +165,22 @@ static bool download_single_model(int idx) {
   gint64 rlen = fetch_remote_content_length(MODELS[idx].repo_path);
   active_total_bytes = (rlen > 0) ? rlen : MODELS[idx].approx_bytes;
 
-  char final_path[512], part_path[528], full_url[768], cmd[1600];
+  char final_path[512], part_path[528], full_url[768];
   get_model_filepath(MODELS[idx].filename, final_path, sizeof(final_path));
   snprintf(part_path, sizeof(part_path), "%s.part", final_path);
   snprintf(full_url, sizeof(full_url), "%s/%s", HF_HOST, MODELS[idx].repo_path);
   g_unlink(part_path);
 
-  snprintf(cmd, sizeof(cmd), "%s -fL --connect-timeout 15 -o \"%s\" \"%s\"",
-           CURL_BIN, part_path, full_url);
-  int rc = system(cmd);
-  if (rc == 0 && get_file_size(part_path) > 1024) {
+  gchar *argv[] = {CURL_BIN, "-fL", "--connect-timeout", "15", "-o", part_path,
+                   full_url, NULL};
+
+  gint exit_status = -1;
+  bool spawned = g_spawn_sync(NULL, argv, NULL,
+                              G_SPAWN_SEARCH_PATH | G_SPAWN_STDOUT_TO_DEV_NULL |
+                                  G_SPAWN_STDERR_TO_DEV_NULL,
+                              NULL, NULL, NULL, NULL, &exit_status, NULL);
+
+  if (spawned && exit_status == 0 && get_file_size(part_path) > 1024) {
     g_rename(part_path, final_path);
     return true;
   }

@@ -9,11 +9,10 @@
 #define CURL_BIN "curl"
 #endif
 
-static const char *GH_API_HOST = "https://api.github.com";
+static const char *GH_API_HOST = "https://github.com";
 static const char *GH_REPO_PATH =
     "repos/ptagliav/stem_splitter/releases/latest";
-static const char *GH_REL_PAGE =
-    "https://github.com/ptagliav/stem_splitter/releases";
+static const char *GH_REL_PAGE = "https://github.com";
 
 static GtkWindow *main_parent = NULL;
 static GtkLabel *main_status = NULL;
@@ -72,16 +71,7 @@ static void extract_json_str(const char *json, const char *key, char *out,
 static void open_browser_url(const char *url) {
   if (!url || !*url)
     return;
-  char cmd[768];
-#ifdef _WIN32
-  snprintf(cmd, sizeof(cmd), "start \"\" \"%s\"", url);
-#elif defined(__APPLE__)
-  snprintf(cmd, sizeof(cmd), "open \"%s\" &", url);
-#else
-  snprintf(cmd, sizeof(cmd), "xdg-open \"%s\" >/dev/null 2>&1 &", url);
-#endif
-  int r = system(cmd);
-  (void)r;
+  g_app_info_launch_default_for_uri(url, NULL, NULL);
 }
 
 static gboolean on_app_check_ui(gpointer data) {
@@ -117,35 +107,28 @@ static gboolean on_app_check_ui(gpointer data) {
 
 static gpointer app_check_worker(gpointer data) {
   AppCheckResult *res = (AppCheckResult *)data;
-  char api_url[512], cmd[768];
+  char api_url[512];
   snprintf(api_url, sizeof(api_url), "%s/%s", GH_API_HOST, GH_REPO_PATH);
-  snprintf(cmd, sizeof(cmd),
-           "%s -sL --connect-timeout 6 -H \"User-Agent: stem-splitter\" \"%s\"",
-           CURL_BIN, api_url);
 
-#ifdef _WIN32
-  FILE *fp = _popen(cmd, "r");
-#else
-  FILE *fp = popen(cmd, "r");
-#endif
-  if (fp) {
-    char *buf = calloc(1, 32768);
-    if (buf) {
-      size_t n = fread(buf, 1, 32767, fp);
-      buf[n] = '\0';
-      extract_json_str(buf, "tag_name", res->latest_tag,
+  gchar *argv[] = {CURL_BIN, "-sL", "--connect-timeout",
+                   "6",      "-H",  "User-Agent: stem-splitter",
+                   api_url,  NULL};
+
+  gchar *std_out = NULL;
+  gint exit_status = -1;
+  if (g_spawn_sync(NULL, argv, NULL,
+                   G_SPAWN_SEARCH_PATH | G_SPAWN_STDERR_TO_DEV_NULL, NULL, NULL,
+                   &std_out, NULL, &exit_status, NULL)) {
+    if (std_out && exit_status == 0) {
+      extract_json_str(std_out, "tag_name", res->latest_tag,
                        sizeof(res->latest_tag));
-      extract_json_str(buf, "html_url", res->html_url, sizeof(res->html_url));
+      extract_json_str(std_out, "html_url", res->html_url,
+                       sizeof(res->html_url));
       if (*res->latest_tag && is_newer_version(res->latest_tag, APP_VERSION)) {
         res->update_found = true;
       }
-      free(buf);
     }
-#ifdef _WIN32
-    _pclose(fp);
-#else
-    pclose(fp);
-#endif
+    g_free(std_out);
   }
 
   g_idle_add(on_app_check_ui, res);
