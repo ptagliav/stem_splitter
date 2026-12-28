@@ -74,14 +74,14 @@ static void refresh_row_status(int idx) {
   gint64 sz = get_file_size(path);
   if (sz > 1024) {
     if (sz >= 1024 * 1024)
-      snprintf(txt, sizeof(txt), "✅ Installato (%.1f MB)",
+      snprintf(txt, sizeof(txt), "[OK] Installato (%.1f MB)",
                (double)sz / (1024.0 * 1024.0));
     else
-      snprintf(txt, sizeof(txt), "✅ Installato (%.0f KB)",
+      snprintf(txt, sizeof(txt), "[OK] Installato (%.0f KB)",
                (double)sz / 1024.0);
     gtk_button_set_label(GTK_BUTTON(dl_buttons[idx]), "Reinstalla");
   } else {
-    snprintf(txt, sizeof(txt), "⬇️ Mancante (~%.1f MB)",
+    snprintf(txt, sizeof(txt), "[--] Mancante (~%.1f MB)",
              (double)MODELS[idx].approx_bytes / (1024.0 * 1024.0));
     gtk_button_set_label(GTK_BUTTON(dl_buttons[idx]), "Scarica");
   }
@@ -240,8 +240,8 @@ static gpointer worker_thread_fn(gpointer data) {
     bool ok = download_single_model(idx);
     res->ok = ok;
     snprintf(res->summary, sizeof(res->summary),
-             ok ? "✅ %s scaricato con successo!"
-                : "❌ Errore durante il download di %s",
+             ok ? "%s scaricato con successo!"
+                : "Errore durante il download di %s",
              MODELS[idx].filename);
   } else if (arg->single_idx == -1) {
     int downloaded = 0, failed = 0;
@@ -260,13 +260,13 @@ static gpointer worker_thread_fn(gpointer data) {
     res->ok = (failed == 0);
     if (failed > 0)
       snprintf(res->summary, sizeof(res->summary),
-               "⚠️ Completati %d modelli, %d falliti.", downloaded, failed);
+               "Completati %d modelli, %d falliti.", downloaded, failed);
     else if (downloaded == 0)
       snprintf(res->summary, sizeof(res->summary),
-               "✅ Tutti i modelli consigliati sono già installati!");
+               "Tutti i modelli consigliati sono già installati!");
     else
       snprintf(res->summary, sizeof(res->summary),
-               "✅ Installati %d modelli consigliati!", downloaded);
+               "Installati %d modelli consigliati!", downloaded);
   } else if (arg->single_idx == -2) {
     int outdated = 0, checked = 0;
     for (int i = 0; i < NUM_MODELS; i++) {
@@ -287,12 +287,12 @@ static gpointer worker_thread_fn(gpointer data) {
                "Nessun modello installato da verificare.");
     else if (outdated > 0)
       snprintf(res->summary, sizeof(res->summary),
-               "🆕 Trovati %d modelli aggiornabili su Hugging Face (clicca "
+               "Trovati %d modelli aggiornabili su Hugging Face (clicca "
                "Reinstalla).",
                outdated);
     else
       snprintf(res->summary, sizeof(res->summary),
-               "✅ Tutti i %d modelli installati sono aggiornati!", checked);
+               "Tutti i %d modelli installati sono aggiornati!", checked);
   }
 
   g_free(arg);
@@ -364,9 +364,9 @@ void models_ui_init(GtkWindow *parent) {
   GtkWidget *vb = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
   GtkWidget *hdr = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
   btn_rec = gtk_button_new_with_label(
-      "⚡ Scarica Set Consigliato (4+6 Tracce + Metronomo + Basso)");
+      "Scarica Set Consigliato (4+6 Tracce + Metronomo + Basso)");
   btn_check_models =
-      gtk_button_new_with_label("🔄 Verifica Aggiornamenti Modelli");
+      gtk_button_new_with_label("Verifica Aggiornamenti Modelli");
   g_signal_connect(btn_rec, "clicked", G_CALLBACK(on_install_rec_clicked),
                    NULL);
   g_signal_connect(btn_check_models, "clicked",

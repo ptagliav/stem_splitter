@@ -133,9 +133,9 @@ int main(int argc, char **argv) {
   GtkWidget *mi_lyrics = gtk_menu_item_new_with_label("Editor Testo Brano...");
   GtkWidget *sep2 = gtk_separator_menu_item_new();
   GtkWidget *mi_models =
-      gtk_menu_item_new_with_label("🧠 Gestione & Download Modelli AI...");
+      gtk_menu_item_new_with_label("Gestione & Download Modelli AI...");
   GtkWidget *mi_upd =
-      gtk_menu_item_new_with_label("🔄 Controlla Aggiornamenti App...");
+      gtk_menu_item_new_with_label("Controlla Aggiornamenti App...");
   GtkWidget *sep_ai = gtk_separator_menu_item_new();
   GtkWidget *mi_zp = gtk_menu_item_new_with_label("Zoom Tracce + (2x..8x)");
   GtkWidget *mi_zm = gtk_menu_item_new_with_label("Zoom Tracce -");
