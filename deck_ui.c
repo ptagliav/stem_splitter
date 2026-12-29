@@ -95,6 +95,13 @@ static void on_stop(GtkButton *b, gpointer d) {
 static void on_loop(GtkToggleButton *b, gpointer d) {
   player_set_loop(gtk_toggle_button_get_active(b));
 }
+static void on_loop_reset(GtkButton *b, gpointer d) {
+  (void)b;
+  (void)d;
+  player_set_loop_bounds(0.0, 1.0);
+  player_set_loop(false);
+  gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(btn_loop), FALSE);
+}
 static gboolean on_press(GtkWidget *w, GdkEvent *e, gpointer d) {
   dragging = true;
   return FALSE;
@@ -109,6 +116,12 @@ static gboolean on_tick(gpointer d) {
   double dur = player_get_duration(), frac = player_get_progress();
   if (!dragging)
     gtk_range_set_value(GTK_RANGE(slider), frac * 100.0);
+
+  bool lp = player_get_loop();
+  if (gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(btn_loop)) != lp) {
+    gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(btn_loop), lp);
+  }
+
   int c = (int)(frac * dur), t = (int)dur;
   char buf[32];
   snprintf(buf, sizeof(buf), "%02d:%02d / %02d:%02d", c / 60, c % 60, t / 60,
@@ -171,13 +184,27 @@ GtkWidget *deck_create_widget(void) {
                      TRUE, 0);
   gtk_box_pack_start(GTK_BOX(r2), tbtn("▶▶\nFWD", G_CALLBACK(on_fwd)), TRUE,
                      TRUE, 0);
+
+  GtkWidget *loop_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 2);
   btn_loop = gtk_toggle_button_new_with_label("🔁\nLOOP");
+  gtk_widget_set_tooltip_text(
+      btn_loop, "Attiva/Disattiva Loop A-B (sulle onde: traccia linee "
+                "verde/rossa o click destro per fine loop)");
   gtk_style_context_add_class(gtk_widget_get_style_context(btn_loop),
                               "tape-btn");
   gtk_style_context_add_class(gtk_widget_get_style_context(btn_loop),
                               "loop-btn");
   g_signal_connect(btn_loop, "toggled", G_CALLBACK(on_loop), NULL);
-  gtk_box_pack_start(GTK_BOX(r2), btn_loop, TRUE, TRUE, 0);
+
+  GtkWidget *btn_lclr = gtk_button_new_with_label("↺");
+  gtk_widget_set_tooltip_text(btn_lclr, "Reset punti Loop A-B");
+  gtk_style_context_add_class(gtk_widget_get_style_context(btn_lclr),
+                              "tape-btn");
+  g_signal_connect(btn_lclr, "clicked", G_CALLBACK(on_loop_reset), NULL);
+
+  gtk_box_pack_start(GTK_BOX(loop_box), btn_loop, TRUE, TRUE, 0);
+  gtk_box_pack_start(GTK_BOX(loop_box), btn_lclr, FALSE, FALSE, 0);
+  gtk_box_pack_start(GTK_BOX(r2), loop_box, TRUE, TRUE, 0);
 
   gtk_box_pack_start(GTK_BOX(box), r1, FALSE, FALSE, 0);
   gtk_box_pack_start(GTK_BOX(box), r2, FALSE, FALSE, 0);

@@ -1,15 +1,12 @@
-#include "bass_score.h"
-#include "bass_score_ui.h"
 #include "chord_grid_ui.h"
 #include "deck_ui.h"
 #include "dialogs_ui.h"
-#include "guitar_score.h"
-#include "guitar_score_ui.h"
 #include "library.h"
 #include "lyrics_ui.h"
 #include "mixer_ui.h"
 #include "models_ui.h"
 #include "player.h"
+#include "score_ui.h"
 #include "state.h"
 #include "updater.h"
 #include <gtk/gtk.h>
@@ -26,8 +23,7 @@ static void on_song_loaded(const char *folder, const char *title,
   mixer_sync_ui();
   chord_grid_load_song(folder);
   lyrics_load_song(folder);
-  bass_score_analyze();
-  guitar_score_analyze();
+  score_ui_reset();
 }
 
 static gboolean on_startup_restore(gpointer data) {
@@ -38,8 +34,6 @@ static gboolean on_startup_restore(gpointer data) {
   dialogs_set_active_folder(restored);
   chord_grid_load_song(restored);
   lyrics_load_song(restored);
-  bass_score_analyze();
-  guitar_score_analyze();
 
   updater_check_app_async(true);
 
@@ -92,15 +86,10 @@ static void on_open_lyrics(GtkMenuItem *m, gpointer d) {
   (void)d;
   lyrics_show();
 }
-static void on_open_bass(GtkMenuItem *m, gpointer d) {
+static void on_open_score(GtkMenuItem *m, gpointer d) {
   (void)m;
   (void)d;
-  bass_score_show();
-}
-static void on_open_guitar(GtkMenuItem *m, gpointer d) {
-  (void)m;
-  (void)d;
-  guitar_score_show();
+  score_ui_show();
 }
 static void on_open_models(GtkMenuItem *m, gpointer d) {
   (void)m;
@@ -170,10 +159,8 @@ int main(int argc, char **argv) {
   GtkWidget *sep1 = gtk_separator_menu_item_new();
   GtkWidget *mi_chords =
       gtk_menu_item_new_with_label("Griglia Accordi & Lyrics...");
-  GtkWidget *mi_bass =
-      gtk_menu_item_new_with_label("Spartito Basso (Chiave di Fa)...");
-  GtkWidget *mi_guitar =
-      gtk_menu_item_new_with_label("Accordi & Tab Chitarra (AI)...");
+  GtkWidget *mi_score =
+      gtk_menu_item_new_with_label("Spartito & Tablatura (AI)...");
   GtkWidget *mi_lyrics = gtk_menu_item_new_with_label("Editor Testo Brano...");
   GtkWidget *sep2 = gtk_separator_menu_item_new();
   GtkWidget *mi_models =
@@ -191,8 +178,7 @@ int main(int argc, char **argv) {
   g_signal_connect(mi2, "activate", G_CALLBACK(on_open_lib), NULL);
   g_signal_connect(mi_dir, "activate", G_CALLBACK(on_set_lib_dir), NULL);
   g_signal_connect(mi_chords, "activate", G_CALLBACK(on_open_chords), NULL);
-  g_signal_connect(mi_bass, "activate", G_CALLBACK(on_open_bass), NULL);
-  g_signal_connect(mi_guitar, "activate", G_CALLBACK(on_open_guitar), NULL);
+  g_signal_connect(mi_score, "activate", G_CALLBACK(on_open_score), NULL);
   g_signal_connect(mi_lyrics, "activate", G_CALLBACK(on_open_lyrics), NULL);
   g_signal_connect(mi_models, "activate", G_CALLBACK(on_open_models), NULL);
   g_signal_connect(mi_upd, "activate", G_CALLBACK(on_check_updates), NULL);
@@ -209,8 +195,7 @@ int main(int argc, char **argv) {
   gtk_menu_shell_append(GTK_MENU_SHELL(menu), mi_dir);
   gtk_menu_shell_append(GTK_MENU_SHELL(menu), sep1);
   gtk_menu_shell_append(GTK_MENU_SHELL(menu), mi_chords);
-  gtk_menu_shell_append(GTK_MENU_SHELL(menu), mi_bass);
-  gtk_menu_shell_append(GTK_MENU_SHELL(menu), mi_guitar);
+  gtk_menu_shell_append(GTK_MENU_SHELL(menu), mi_score);
   gtk_menu_shell_append(GTK_MENU_SHELL(menu), mi_lyrics);
   gtk_menu_shell_append(GTK_MENU_SHELL(menu), sep2);
   gtk_menu_shell_append(GTK_MENU_SHELL(menu), mi_models);
@@ -230,8 +215,7 @@ int main(int argc, char **argv) {
 
   dialogs_init(GTK_WINDOW(main_win), GTK_LABEL(status_lbl), on_song_loaded);
   chord_grid_init(GTK_WINDOW(main_win));
-  bass_score_init(GTK_WINDOW(main_win));
-  guitar_score_init(GTK_WINDOW(main_win));
+  score_ui_init(GTK_WINDOW(main_win));
   lyrics_init(GTK_WINDOW(main_win));
   models_ui_init(GTK_WINDOW(main_win));
   updater_init(GTK_WINDOW(main_win), GTK_LABEL(status_lbl));

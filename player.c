@@ -40,9 +40,12 @@ static void fill_dsp_fifo(size_t needed_frames) {
 
     if (!atomic_load(&playing) || tot == 0 || p >= tot || (lp && p >= fe)) {
       if (tot > 0 && (p >= tot || (lp && p >= fe))) {
-        if (!lp)
+        if (!lp) {
           atomic_store(&playing, false);
-        atomic_store(&pos, fs);
+          atomic_store(&pos, 0);
+        } else {
+          atomic_store(&pos, fs);
+        }
         dsp_clear();
       }
       stem_store_reset_peaks();
@@ -50,7 +53,9 @@ static void fill_dsp_fifo(size_t needed_frames) {
       g_h_fill = 0;
       g_last_half_bar = -1;
       stem_store_unlock();
-      break;
+      if (!lp || !atomic_load(&playing))
+        break;
+      continue;
     }
 
     if (atomic_exchange(&dsp_dirty, false)) {
@@ -190,9 +195,23 @@ void player_set_loop(bool e) {
     player_seek(atomic_load(&loop_s));
 }
 void player_set_loop_bounds(double s, double e) {
-  if (s >= 0.0 && e <= 1.0 && e - s >= 0.01) {
+  if (s < 0.0)
+    s = 0.0;
+  if (e > 1.0)
+    e = 1.0;
+  if (s > e) {
+    double tmp = s;
+    s = e;
+    e = tmp;
+  }
+  if (e - s >= 0.005) {
     atomic_store(&loop_s, s);
     atomic_store(&loop_e, e);
+    if (atomic_load(&loop_en)) {
+      double cur = player_get_progress();
+      if (cur < s || cur > e)
+        player_seek(s);
+    }
   }
 }
 void player_set_tempo(float t) {

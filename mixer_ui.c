@@ -1,7 +1,9 @@
 #include "mixer_ui.h"
 #include "player.h"
+#include "score_ui.h"
 #include "stem_store.h"
 #include <math.h>
+#include <stdio.h>
 
 static GtkWidget *track_rows[STEMS];
 static GtkWidget *vu_bars[STEMS];
@@ -10,8 +12,15 @@ static GtkWidget *mute_btns[STEMS];
 static GtkWidget *solo_btns[STEMS];
 static GtkWidget *wave_areas[STEMS];
 static guint mixer_tick_id = 0;
+
 static double zoom_level = 1.0;
-static int drag_mode = 0; // 0=none, 1=seek, 2=start_bar, 3=stop_bar
+static double pan_center = 0.5;
+static bool auto_follow_playhead = true;
+
+// 0=none, 1=seek, 2=start_bar, 3=stop_bar, 4=pan_view
+static int drag_mode = 0;
+static double pan_drag_start_x = 0.0;
+static double pan_drag_start_center = 0.5;
 
 static const double STEM_RGB[STEMS][3] = {
     {1.00, 0.57, 0.17}, // 0: Drums
@@ -29,7 +38,12 @@ static void apply_mixer_css(void) {
       "border-radius: 5px; padding: 3px; }"
       ".sm-btn { background: #2c303a; color: #b0b6c2; font-weight: bold; "
       "border-radius: 3px; border: 1px solid #454b59; padding: 1px 6px; "
-      "min-width: 26px; }"
+      "min-width: 24px; }"
+      ".score-btn { background: #1e3a5f; color: #ffffff; font-weight: bold; "
+      "font-size: 13px; border-radius: 3px; border: 1px solid #4ea8de; "
+      "padding: 0px 6px; min-width: 24px; }"
+      ".score-btn:hover { background: #2b548a; color: #ffd166; "
+      "border-color: #ffd166; }"
       ".mute-btn:checked { background: #c92a2a; color: #ffffff; border-color: "
       "#ff6b6b; }"
       ".solo-btn:checked { background: #e67700; color: #ffffff; border-color: "
@@ -73,22 +87,43 @@ void mixer_sync_ui(void) {
 }
 
 void mixer_set_zoom(int op) {
-  if (op == 0)
+  if (op == 0) {
     zoom_level = 1.0;
-  else if (op > 0 && zoom_level < 8.0)
+    pan_center = 0.5;
+    auto_follow_playhead = true;
+  } else if (op > 0 && zoom_level < 8.0) {
+    if (zoom_level == 1.0)
+      pan_center = player_get_progress();
     zoom_level *= 2.0;
-  else if (op < 0 && zoom_level > 1.0)
+  } else if (op < 0 && zoom_level > 1.0) {
     zoom_level *= 0.5;
+    if (zoom_level <= 1.0) {
+      zoom_level = 1.0;
+      pan_center = 0.5;
+      auto_follow_playhead = true;
+    }
+  }
 }
 
 static void get_view_window(double *v_start, double *v_end) {
+  if (zoom_level <= 1.0) {
+    *v_start = 0.0;
+    *v_end = 1.0;
+    return;
+  }
   double span = 1.0 / zoom_level;
-  double center = player_get_progress();
-  double s = center - span * 0.5;
+  if (auto_follow_playhead && drag_mode != 4) {
+    double prog = player_get_progress();
+    if (prog < pan_center - span * 0.45 || prog > pan_center + span * 0.45) {
+      pan_center = prog;
+    }
+  }
+  double s = pan_center - span * 0.5;
   if (s < 0.0)
     s = 0.0;
   if (s + span > 1.0)
     s = 1.0 - span;
+  pan_center = s + span * 0.5;
   *v_start = s;
   *v_end = s + span;
 }
@@ -127,13 +162,23 @@ static gboolean on_draw_wave(GtkWidget *widget, cairo_t *cr, gpointer idx_ptr) {
   get_view_window(&vs, &ve);
   double ls = player_get_loop_start();
   double le = player_get_loop_end();
+  bool lp_on = player_get_loop();
+  bool has_custom_loop = (ls > 0.002 || le < 0.998);
+
   double x_start = frac_to_x(ls, w);
   double x_stop = frac_to_x(le, w);
 
-  cairo_set_source_rgba(cr, 0.25, 0.75, 0.45, 0.10);
-  cairo_rectangle(cr, x_start, 0, x_stop - x_start, h);
-  cairo_fill(cr);
+  // Regione evidenziata del Loop A-B
+  if (lp_on || has_custom_loop) {
+    if (lp_on)
+      cairo_set_source_rgba(cr, 0.18, 0.78, 0.45, 0.16);
+    else
+      cairo_set_source_rgba(cr, 0.45, 0.50, 0.60, 0.08);
+    cairo_rectangle(cr, x_start, 0, x_stop - x_start, h);
+    cairo_fill(cr);
+  }
 
+  // Forma d'onda
   cairo_set_source_rgb(cr, STEM_RGB[s][0], STEM_RGB[s][1], STEM_RGB[s][2]);
   for (int x = 0; x < w; x++) {
     double f = vs + ((double)x / w) * (ve - vs);
@@ -146,26 +191,62 @@ static gboolean on_draw_wave(GtkWidget *widget, cairo_t *cr, gpointer idx_ptr) {
   }
   cairo_stroke(cr);
 
-  if (x_start >= -2 && x_start <= w + 2) {
-    cairo_set_source_rgb(cr, 0.18, 0.85, 0.40);
+  // Maniglia IN (Verde)
+  if ((lp_on || has_custom_loop) && x_start >= -12 && x_start <= w + 12) {
+    cairo_set_source_rgb(cr, lp_on ? 0.18 : 0.35, lp_on ? 0.90 : 0.65,
+                         lp_on ? 0.42 : 0.45);
     cairo_set_line_width(cr, 2.0);
     cairo_move_to(cr, x_start, 0);
     cairo_line_to(cr, x_start, h);
     cairo_stroke(cr);
+
+    if (s == 0) {
+      cairo_rectangle(cr, x_start, 0, 18, 12);
+      cairo_fill(cr);
+      cairo_set_source_rgb(cr, 0.05, 0.05, 0.05);
+      cairo_set_font_size(cr, 8.5);
+      cairo_move_to(cr, x_start + 3, 9.5);
+      cairo_show_text(cr, "IN");
+    }
   }
 
-  if (x_stop >= -2 && x_stop <= w + 2) {
-    cairo_set_source_rgb(cr, 0.95, 0.25, 0.25);
+  // Maniglia OUT (Rossa)
+  if ((lp_on || has_custom_loop) && x_stop >= -12 && x_stop <= w + 12) {
+    cairo_set_source_rgb(cr, lp_on ? 0.96 : 0.70, lp_on ? 0.26 : 0.35,
+                         lp_on ? 0.26 : 0.35);
     cairo_set_line_width(cr, 2.0);
     cairo_move_to(cr, x_stop, 0);
     cairo_line_to(cr, x_stop, h);
     cairo_stroke(cr);
+
+    if (s == 0) {
+      cairo_rectangle(cr, x_stop - 24, 0, 24, 12);
+      cairo_fill(cr);
+      cairo_set_source_rgb(cr, 1.0, 1.0, 1.0);
+      cairo_set_font_size(cr, 8.5);
+      cairo_move_to(cr, x_stop - 22, 9.5);
+      cairo_show_text(cr, "OUT");
+    }
   }
 
+  // Badge Zoom sulla prima traccia quando zoom > 1x
+  if (s == 0 && zoom_level > 1.0) {
+    char zbuf[32];
+    snprintf(zbuf, sizeof(zbuf), "ZOOM %.0fx", zoom_level);
+    cairo_set_source_rgba(cr, 0.12, 0.14, 0.18, 0.85);
+    cairo_rectangle(cr, w - 66, 2, 62, 14);
+    cairo_fill(cr);
+    cairo_set_source_rgb(cr, 1.0, 0.82, 0.22);
+    cairo_set_font_size(cr, 9.0);
+    cairo_move_to(cr, w - 61, 12);
+    cairo_show_text(cr, zbuf);
+  }
+
+  // Testina di riproduzione bianca
   double px = frac_to_x(player_get_progress(), w);
   if (px >= 0 && px <= w) {
     cairo_set_source_rgb(cr, 1.0, 1.0, 1.0);
-    cairo_set_line_width(cr, 1.5);
+    cairo_set_line_width(cr, 1.6);
     cairo_move_to(cr, px, 0);
     cairo_line_to(cr, px, h);
     cairo_stroke(cr);
@@ -175,6 +256,7 @@ static gboolean on_draw_wave(GtkWidget *widget, cairo_t *cr, gpointer idx_ptr) {
 
 static gboolean on_wave_press(GtkWidget *w_area, GdkEventButton *ev,
                               gpointer d) {
+  (void)d;
   if (player_get_duration() <= 0.0)
     return TRUE;
   int w = gtk_widget_get_allocated_width(w_area);
@@ -182,14 +264,31 @@ static gboolean on_wave_press(GtkWidget *w_area, GdkEventButton *ev,
   double x_start = frac_to_x(player_get_loop_start(), w);
   double x_stop = frac_to_x(player_get_loop_end(), w);
 
-  if (ev->button == 3 || fabs(ev->x - x_stop) < 8.0) {
+  // Tasto centrale o Ctrl+Click: Pan orizzontale della vista zoomata
+  if (ev->button == 2 || (ev->state & GDK_CONTROL_MASK)) {
+    drag_mode = 4;
+    auto_follow_playhead = false;
+    pan_drag_start_x = ev->x;
+    pan_drag_start_center = pan_center;
+    return TRUE;
+  }
+
+  // Click destro o trascinamento vicino al bordo destro del loop: imposta OUT
+  if (ev->button == 3 || fabs(ev->x - x_stop) < 10.0) {
     drag_mode = 3;
     player_set_loop_bounds(player_get_loop_start(), f);
-  } else if (fabs(ev->x - x_start) < 8.0) {
+    if (ev->button == 3)
+      player_set_loop(true);
+  } else if ((ev->state & GDK_SHIFT_MASK) || fabs(ev->x - x_start) < 10.0) {
+    // Shift+Click o trascinamento vicino al bordo sinistro del loop: imposta IN
     drag_mode = 2;
     player_set_loop_bounds(f, player_get_loop_end());
+    if (ev->state & GDK_SHIFT_MASK)
+      player_set_loop(true);
   } else {
+    // Click sinistro normale: Seek istantaneo
     drag_mode = 1;
+    auto_follow_playhead = true;
     player_seek(f);
   }
   return TRUE;
@@ -197,9 +296,23 @@ static gboolean on_wave_press(GtkWidget *w_area, GdkEventButton *ev,
 
 static gboolean on_wave_motion(GtkWidget *w_area, GdkEventMotion *ev,
                                gpointer d) {
+  (void)d;
   if (drag_mode == 0 || player_get_duration() <= 0.0)
     return FALSE;
   int w = gtk_widget_get_allocated_width(w_area);
+
+  if (drag_mode == 4 && zoom_level > 1.0) {
+    double dx_frac = ((ev->x - pan_drag_start_x) / (double)w) / zoom_level;
+    double nc = pan_drag_start_center - dx_frac;
+    double half_span = 0.5 / zoom_level;
+    if (nc < half_span)
+      nc = half_span;
+    if (nc > 1.0 - half_span)
+      nc = 1.0 - half_span;
+    pan_center = nc;
+    return TRUE;
+  }
+
   double f = x_to_frac(ev->x, w);
   if (drag_mode == 1)
     player_seek(f);
@@ -209,9 +322,38 @@ static gboolean on_wave_motion(GtkWidget *w_area, GdkEventMotion *ev,
     player_set_loop_bounds(player_get_loop_start(), f);
   return TRUE;
 }
-
 static gboolean on_wave_release(GtkWidget *w, GdkEventButton *ev, gpointer d) {
+  (void)w;
+  (void)ev;
+  (void)d;
   drag_mode = 0;
+  return TRUE;
+}
+static gboolean on_wave_scroll(GtkWidget *w_area, GdkEventScroll *ev,
+                               gpointer d) {
+  (void)d;
+  if (player_get_duration() <= 0.0)
+    return FALSE;
+  int w = gtk_widget_get_allocated_width(w_area);
+  double mouse_frac = x_to_frac(ev->x, w);
+  if (ev->direction == GDK_SCROLL_UP || ev->delta_y < 0) {
+    if (zoom_level < 8.0) {
+      zoom_level *= 2.0;
+      pan_center = mouse_frac;
+      auto_follow_playhead = false;
+    }
+  } else if (ev->direction == GDK_SCROLL_DOWN || ev->delta_y > 0) {
+    if (zoom_level > 1.0) {
+      zoom_level *= 0.5;
+      if (zoom_level <= 1.0) {
+        zoom_level = 1.0;
+        pan_center = 0.5;
+        auto_follow_playhead = true;
+      } else {
+        pan_center = mouse_frac;
+      }
+    }
+  }
   return TRUE;
 }
 static void on_vol(GtkRange *r, gpointer idx) {
@@ -223,8 +365,12 @@ static void on_mute(GtkToggleButton *b, gpointer idx) {
 static void on_solo(GtkToggleButton *b, gpointer idx) {
   player_set_solo((int)(intptr_t)idx, gtk_toggle_button_get_active(b));
 }
-
+static void on_open_track_score(GtkButton *b, gpointer trk_ptr) {
+  (void)b;
+  score_ui_show_track((ScoreTrackType)(intptr_t)trk_ptr);
+}
 static gboolean on_mixer_tick(gpointer d) {
+  (void)d;
   if (!track_rows[0] || !GTK_IS_WIDGET(track_rows[0])) {
     mixer_tick_id = 0;
     return G_SOURCE_REMOVE;
@@ -243,8 +389,9 @@ static gboolean on_mixer_tick(gpointer d) {
   }
   return G_SOURCE_CONTINUE;
 }
-
 static void on_mixer_destroy(GtkWidget *w, gpointer d) {
+  (void)w;
+  (void)d;
   if (mixer_tick_id > 0) {
     g_source_remove(mixer_tick_id);
     mixer_tick_id = 0;
@@ -258,31 +405,25 @@ static void on_mixer_destroy(GtkWidget *w, gpointer d) {
     wave_areas[i] = NULL;
   }
 }
-
 GtkWidget *mixer_create_widget(void) {
   if (mixer_tick_id > 0) {
     g_source_remove(mixer_tick_id);
     mixer_tick_id = 0;
   }
-
   apply_mixer_css();
   GtkWidget *vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 3);
   g_signal_connect(vbox, "destroy", G_CALLBACK(on_mixer_destroy), NULL);
-
   const char *titles[STEMS] = {"DRUMS",  "BASS",  "OTHER", "VOCALS",
                                "GUITAR", "PIANO", "CLICK"};
   for (int i = 0; i < STEMS; i++) {
     GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     track_rows[i] = row;
     gtk_style_context_add_class(gtk_widget_get_style_context(row), "track-row");
-
     GtkWidget *ctrl = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
-    gtk_widget_set_size_request(ctrl, 175, -1);
-
+    gtk_widget_set_size_request(ctrl, 185, -1);
     GtkWidget *top = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 3);
     GtkWidget *lbl = gtk_label_new(titles[i]);
     gtk_widget_set_halign(lbl, GTK_ALIGN_START);
-
     solo_btns[i] = gtk_toggle_button_new_with_label("S");
     gtk_widget_set_tooltip_text(solo_btns[i], "Solo traccia");
     gtk_style_context_add_class(gtk_widget_get_style_context(solo_btns[i]),
@@ -291,7 +432,6 @@ GtkWidget *mixer_create_widget(void) {
                                 "solo-btn");
     g_signal_connect(solo_btns[i], "toggled", G_CALLBACK(on_solo),
                      (gpointer)(intptr_t)i);
-
     mute_btns[i] = gtk_toggle_button_new_with_label("M");
     gtk_widget_set_tooltip_text(mute_btns[i], "Mute traccia");
     gtk_style_context_add_class(gtk_widget_get_style_context(mute_btns[i]),
@@ -300,10 +440,30 @@ GtkWidget *mixer_create_widget(void) {
                                 "mute-btn");
     g_signal_connect(mute_btns[i], "toggled", G_CALLBACK(on_mute),
                      (gpointer)(intptr_t)i);
-
     gtk_box_pack_start(GTK_BOX(top), lbl, TRUE, TRUE, 0);
     gtk_box_pack_end(GTK_BOX(top), mute_btns[i], FALSE, FALSE, 0);
     gtk_box_pack_end(GTK_BOX(top), solo_btns[i], FALSE, FALSE, 0);
+    // Pulsante rapido Spartito AI con icona nitida ♫
+    if (i == 0 || i == 1 || i == 3 || i == 4 || i == 5) {
+      ScoreTrackType trk = SCORE_TRACK_BASS;
+      if (i == 0)
+        trk = SCORE_TRACK_DRUMS;
+      else if (i == 1)
+        trk = SCORE_TRACK_BASS;
+      else if (i == 3)
+        trk = SCORE_TRACK_VOCALS;
+      else if (i == 4)
+        trk = SCORE_TRACK_GUITAR;
+      else if (i == 5)
+        trk = SCORE_TRACK_PIANO;
+      GtkWidget *sc_btn = gtk_button_new_with_label("♫");
+      gtk_widget_set_tooltip_text(sc_btn, "Apri Spartito & Tablatura (AI)");
+      gtk_style_context_add_class(gtk_widget_get_style_context(sc_btn),
+                                  "score-btn");
+      g_signal_connect(sc_btn, "clicked", G_CALLBACK(on_open_track_score),
+                       (gpointer)(intptr_t)trk);
+      gtk_box_pack_end(GTK_BOX(top), sc_btn, FALSE, FALSE, 0);
+    }
     sliders[i] =
         gtk_scale_new_with_range(GTK_ORIENTATION_HORIZONTAL, 0.0, 150.0, 1.0);
     gtk_range_set_value(GTK_RANGE(sliders[i]), i == STEM_CLICK ? 50.0 : 100.0);
@@ -316,9 +476,14 @@ GtkWidget *mixer_create_widget(void) {
     gtk_box_pack_start(GTK_BOX(ctrl), vu_bars[i], FALSE, FALSE, 0);
     wave_areas[i] = gtk_drawing_area_new();
     gtk_widget_set_size_request(wave_areas[i], -1, 46);
-    gtk_widget_add_events(wave_areas[i], GDK_BUTTON_PRESS_MASK |
-                                             GDK_BUTTON_RELEASE_MASK |
-                                             GDK_POINTER_MOTION_MASK);
+    gtk_widget_set_tooltip_text(
+        wave_areas[i],
+        "Click: Seek | Shift+Click: Inizio Loop (IN) | Click Destro: Fine Loop "
+        "(OUT) | Rotellina: Zoom | Ctrl+Trascina: Pan");
+    gtk_widget_add_events(wave_areas[i],
+                          GDK_BUTTON_PRESS_MASK | GDK_BUTTON_RELEASE_MASK |
+                              GDK_POINTER_MOTION_MASK | GDK_SCROLL_MASK |
+                              GDK_SMOOTH_SCROLL_MASK);
     g_signal_connect(wave_areas[i], "draw", G_CALLBACK(on_draw_wave),
                      (gpointer)(intptr_t)i);
     g_signal_connect(wave_areas[i], "button-press-event",
@@ -327,6 +492,8 @@ GtkWidget *mixer_create_widget(void) {
                      G_CALLBACK(on_wave_motion), NULL);
     g_signal_connect(wave_areas[i], "button-release-event",
                      G_CALLBACK(on_wave_release), NULL);
+    g_signal_connect(wave_areas[i], "scroll-event", G_CALLBACK(on_wave_scroll),
+                     NULL);
     gtk_box_pack_start(GTK_BOX(row), ctrl, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(row), wave_areas[i], TRUE, TRUE, 0);
     gtk_box_pack_start(GTK_BOX(vbox), row, FALSE, FALSE, 0);
