@@ -1,3 +1,4 @@
+#include "i18n.h"
 #include "proc_silent.h"
 #include "updater.h"
 #include <stdio.h>
@@ -79,18 +80,14 @@ static gboolean on_app_check_ui(gpointer data) {
   AppCheckResult *res = (AppCheckResult *)data;
   if (res->update_found) {
     char msg[256];
-    snprintf(msg, sizeof(msg), "Nuova versione disponibile: %s (attuale: v%s)",
-             res->latest_tag, APP_VERSION);
+    snprintf(msg, sizeof(msg), "Release %s (v%s)", res->latest_tag,
+             APP_VERSION);
     if (main_status)
       gtk_label_set_text(main_status, msg);
 
     GtkWidget *dlg = gtk_message_dialog_new(
         main_parent, GTK_DIALOG_MODAL, GTK_MESSAGE_INFO, GTK_BUTTONS_YES_NO,
-        "È disponibile una nuova versione di stem-split!\n\n"
-        "Versione installata: v%s\n"
-        "Nuova release: %s\n\n"
-        "Vuoi aprire la pagina GitHub per scaricare l'aggiornamento?",
-        APP_VERSION, res->latest_tag);
+        TR(STR_UPD_NEW_TITLE), APP_VERSION, res->latest_tag);
     if (gtk_dialog_run(GTK_DIALOG(dlg)) == GTK_RESPONSE_YES) {
       open_browser_url(*res->html_url ? res->html_url : GH_REL_PAGE);
     }
@@ -98,7 +95,7 @@ static gboolean on_app_check_ui(gpointer data) {
   } else if (!res->silent) {
     GtkWidget *dlg = gtk_message_dialog_new(
         main_parent, GTK_DIALOG_MODAL, GTK_MESSAGE_INFO, GTK_BUTTONS_OK,
-        "stem-split è già aggiornato all'ultima versione (v%s).", APP_VERSION);
+        TR(STR_UPD_UPTODATE_MSG), APP_VERSION);
     gtk_dialog_run(GTK_DIALOG(dlg));
     gtk_widget_destroy(dlg);
   }
@@ -142,7 +139,8 @@ static gpointer app_check_worker(gpointer data) {
   }
   free(json_buf);
 
-  g_idle_add_full(G_PRIORITY_HIGH_IDLE, on_app_check_ui, res, NULL); g_main_context_wakeup(NULL);
+  g_idle_add_full(G_PRIORITY_HIGH_IDLE, on_app_check_ui, res, NULL);
+  g_main_context_wakeup(NULL);
   return NULL;
 }
 

@@ -1,4 +1,5 @@
 #include "chord_grid_ui.h"
+#include "i18n.h"
 #include "lyrics_sync_ui.h"
 #include "metro_gen.h"
 #include "player.h"
@@ -25,6 +26,7 @@ static int get_current_beat(void) {
 }
 
 static gboolean on_draw_12(GtkWidget *w_area, cairo_t *cr, gpointer d) {
+  (void)d;
   int w = gtk_widget_get_allocated_width(w_area),
       h = gtk_widget_get_allocated_height(w_area);
   int cur_beat = get_current_beat(),
@@ -34,7 +36,8 @@ static gboolean on_draw_12(GtkWidget *w_area, cairo_t *cr, gpointer d) {
   cairo_set_source_rgb(cr, 0.08, 0.09, 0.11);
   cairo_rectangle(cr, 0, 0, w, h);
   cairo_fill(cr);
-  const char *row_labels[3] = {"PASSATA", "CORRENTE", "FUTURA"};
+  const char *row_labels[3] = {TR(STR_GRID_ROW_PAST), TR(STR_GRID_ROW_CUR),
+                               TR(STR_GRID_ROW_NEXT)};
   double pad = 6.0, label_w = 84.0, cell_w = (w - label_w - pad * 5.0) / 4.0,
          cell_h = (h - pad * 4.0) / 3.0;
 
@@ -49,9 +52,10 @@ static gboolean on_draw_12(GtkWidget *w_area, cairo_t *cr, gpointer d) {
     cairo_move_to(cr, pad, y + cell_h * 0.45);
     cairo_show_text(cr, row_labels[r]);
 
-    char bnum[16];
+    char bnum[24];
     if (bar_idx >= 0)
-      snprintf(bnum, sizeof(bnum), "Batt. %d", bar_idx + 1);
+      snprintf(bnum, sizeof(bnum), "%s %d", TR(STR_GRID_BAR_PREFIX),
+               bar_idx + 1);
     else
       snprintf(bnum, sizeof(bnum), "--");
     cairo_set_font_size(cr, 10.0);
@@ -106,6 +110,7 @@ static gboolean on_draw_12(GtkWidget *w_area, cairo_t *cr, gpointer d) {
 }
 
 static gboolean on_click_12(GtkWidget *w_area, GdkEventButton *ev, gpointer d) {
+  (void)d;
   int cur_beat = get_current_beat();
   size_t tot = player_get_total_frames();
   if (cur_beat < 0 || tot == 0)
@@ -125,6 +130,7 @@ static gboolean on_click_12(GtkWidget *w_area, GdkEventButton *ev, gpointer d) {
 }
 
 static gboolean on_tick_12(gpointer d) {
+  (void)d;
   if (!win || !GTK_IS_WIDGET(win) || !draw_area || !GTK_IS_WIDGET(draw_area)) {
     tick_id = 0;
     return G_SOURCE_REMOVE;
@@ -137,6 +143,8 @@ static gboolean on_tick_12(gpointer d) {
 }
 
 static void on_win_destroy(GtkWidget *w, gpointer d) {
+  (void)w;
+  (void)d;
   if (tick_id > 0) {
     g_source_remove(tick_id);
     tick_id = 0;
@@ -152,8 +160,7 @@ void chord_grid_init(GtkWindow *parent) {
   }
 
   win = gtk_window_new(GTK_WINDOW_TOPLEVEL);
-  gtk_window_set_title(GTK_WINDOW(win),
-                       "Griglia Accordi & Lyrics Sincronizzate");
+  gtk_window_set_title(GTK_WINDOW(win), TR(STR_GRID_WIN_TITLE));
   gtk_window_set_transient_for(GTK_WINDOW(win), parent);
   gtk_window_set_default_size(GTK_WINDOW(win), 620, 520);
   gtk_container_set_border_width(GTK_CONTAINER(win), 8);
@@ -164,6 +171,7 @@ void chord_grid_init(GtkWindow *parent) {
   GtkWidget *vb = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
   draw_area = gtk_drawing_area_new();
   gtk_widget_set_size_request(draw_area, -1, 220);
+  gtk_widget_set_tooltip_text(draw_area, TR(TIP_GRID_AREA));
   gtk_widget_add_events(draw_area, GDK_BUTTON_PRESS_MASK);
   g_signal_connect(draw_area, "draw", G_CALLBACK(on_draw_12), NULL);
   g_signal_connect(draw_area, "button-press-event", G_CALLBACK(on_click_12),

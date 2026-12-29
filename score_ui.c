@@ -11,6 +11,7 @@
 #include "guitar_mxml.h"
 #include "guitar_pdf.h"
 #include "guitar_score.h"
+#include "i18n.h"
 #include "metro_gen.h"
 #include "piano_draw.h"
 #include "piano_mxml.h"
@@ -142,18 +143,17 @@ static gboolean on_draw_score(GtkWidget *w_area, cairo_t *cr, gpointer d) {
   case SCORE_TRACK_DRUMS:
     drum_draw_render(cr, w, h, cur_16th);
     if (drum_score_is_analyzing())
-      draw_banner(cr, w, h, "Analisi groove Batteria in corso...");
+      draw_banner(cr, w, h, "Drums AI analysis...");
     break;
   case SCORE_TRACK_BASS:
     bass_draw_render(cr, w, h, cur_16th);
     if (bass_score_is_analyzing())
-      draw_banner(cr, w, h,
-                  "Analisi spartito e tablatura Basso AI in corso...");
+      draw_banner(cr, w, h, "Bass AI analysis...");
     break;
   case SCORE_TRACK_VOCALS:
     vocal_draw_render(cr, w, h, cur_16th);
     if (vocal_score_is_analyzing())
-      draw_banner(cr, w, h, "Analisi melodia Voce AI in corso...");
+      draw_banner(cr, w, h, "Vocals AI analysis...");
     break;
   case SCORE_TRACK_GUITAR:
     if (current_is_rhythm)
@@ -161,8 +161,7 @@ static gboolean on_draw_score(GtkWidget *w_area, cairo_t *cr, gpointer d) {
     else
       guitar_draw_lead_render(cr, w, h, cur_16th);
     if (guitar_score_is_analyzing())
-      draw_banner(cr, w, h,
-                  "Analisi accordi e tablatura Chitarra AI in corso...");
+      draw_banner(cr, w, h, "Guitar AI analysis...");
     break;
   case SCORE_TRACK_PIANO:
     if (current_is_rhythm)
@@ -170,7 +169,7 @@ static gboolean on_draw_score(GtkWidget *w_area, cairo_t *cr, gpointer d) {
     else
       piano_draw_lead_render(cr, w, h, cur_16th);
     if (piano_score_is_analyzing())
-      draw_banner(cr, w, h, "Analisi Grand Staff Pianoforte AI in corso...");
+      draw_banner(cr, w, h, "Piano AI analysis...");
     break;
   }
   return FALSE;
@@ -225,50 +224,43 @@ static void run_export(bool is_pdf) {
 
   if (tot == 0) {
     ensure_track_analyzed(current_track);
-    GtkWidget *wait_dlg = gtk_message_dialog_new(
-        GTK_WINDOW(win), GTK_DIALOG_MODAL, GTK_MESSAGE_INFO, GTK_BUTTONS_OK,
-        "Analisi dello strumento ancora in corso.\nAttendi qualche secondo che "
-        "compaiano le note e riprova.");
-    gtk_dialog_run(GTK_DIALOG(wait_dlg));
-    gtk_widget_destroy(wait_dlg);
     return;
   }
 
-  const char *trk_slug = "spartito";
+  const char *trk_slug = "score";
   switch (current_track) {
   case SCORE_TRACK_DRUMS:
-    trk_slug = "batteria";
+    trk_slug = "drums";
     break;
   case SCORE_TRACK_BASS:
-    trk_slug = "basso";
+    trk_slug = "bass";
     break;
   case SCORE_TRACK_VOCALS:
-    trk_slug = "voce";
+    trk_slug = "vocals";
     break;
   case SCORE_TRACK_GUITAR:
-    trk_slug = "chitarra";
+    trk_slug = "guitar";
     break;
   case SCORE_TRACK_PIANO:
-    trk_slug = "pianoforte";
+    trk_slug = "piano";
     break;
   }
 
-  const char *mode_slug =
-      (current_track == SCORE_TRACK_GUITAR ||
-       current_track == SCORE_TRACK_PIANO)
-          ? (current_is_rhythm ? "_accompagnamento" : "_solista")
-          : "";
+  const char *mode_slug = (current_track == SCORE_TRACK_GUITAR ||
+                           current_track == SCORE_TRACK_PIANO)
+                              ? (current_is_rhythm ? "_rhythm" : "_lead")
+                              : "";
 
   GtkWidget *fc = gtk_file_chooser_dialog_new(
-      is_pdf ? "Esporta Spartito PDF" : "Esporta Spartito MusicXML",
-      GTK_WINDOW(win), GTK_FILE_CHOOSER_ACTION_SAVE, "_Annulla",
-      GTK_RESPONSE_CANCEL, "_Salva", GTK_RESPONSE_ACCEPT, NULL);
+      is_pdf ? TR(STR_SCORE_BTN_PDF) : TR(STR_SCORE_BTN_MXML), GTK_WINDOW(win),
+      GTK_FILE_CHOOSER_ACTION_SAVE, "_Cancel", GTK_RESPONSE_CANCEL, "_Save",
+      GTK_RESPONSE_ACCEPT, NULL);
   gtk_file_chooser_set_do_overwrite_confirmation(GTK_FILE_CHOOSER(fc), TRUE);
 
   const char *folder = dialogs_get_active_folder();
   char def_name[256];
   snprintf(def_name, sizeof(def_name), "%s_%s%s.%s",
-           (folder && *folder) ? folder : "spartito", trk_slug, mode_slug,
+           (folder && *folder) ? folder : "score", trk_slug, mode_slug,
            is_pdf ? "pdf" : "musicxml");
   gtk_file_chooser_set_current_name(GTK_FILE_CHOOSER(fc), def_name);
 
@@ -303,15 +295,9 @@ static void run_export(bool is_pdf) {
     } else if (ok) {
       GtkWidget *msg = gtk_message_dialog_new(GTK_WINDOW(win), GTK_DIALOG_MODAL,
                                               GTK_MESSAGE_INFO, GTK_BUTTONS_OK,
-                                              "MusicXML salvato:\n%s", path);
+                                              "MusicXML saved:\n%s", path);
       gtk_dialog_run(GTK_DIALOG(msg));
       gtk_widget_destroy(msg);
-    } else {
-      GtkWidget *err = gtk_message_dialog_new(
-          GTK_WINDOW(win), GTK_DIALOG_MODAL, GTK_MESSAGE_ERROR, GTK_BUTTONS_OK,
-          "Errore durante il salvataggio del file.");
-      gtk_dialog_run(GTK_DIALOG(err));
-      gtk_widget_destroy(err);
     }
     g_free(path);
   }
@@ -342,6 +328,7 @@ static void on_quit_score(GtkButton *b, gpointer d) {
   if (win && GTK_IS_WIDGET(win))
     gtk_widget_hide(win);
 }
+
 static gboolean on_tick_score(gpointer d) {
   (void)d;
   if (!win || !GTK_IS_WIDGET(win)) {
@@ -353,6 +340,7 @@ static gboolean on_tick_score(gpointer d) {
   }
   return G_SOURCE_CONTINUE;
 }
+
 static void on_win_destroy(GtkWidget *w, gpointer d) {
   (void)w;
   (void)d;
@@ -372,7 +360,7 @@ void score_ui_init(GtkWindow *parent) {
     tick_id = 0;
   }
   win = gtk_window_new(GTK_WINDOW_TOPLEVEL);
-  gtk_window_set_title(GTK_WINDOW(win), "Spartito & Tablatura (AI)");
+  gtk_window_set_title(GTK_WINDOW(win), TR(STR_SCORE_WIN_TITLE));
   gtk_window_set_transient_for(GTK_WINDOW(win), parent);
   gtk_window_set_default_size(GTK_WINDOW(win), 880, 440);
   gtk_container_set_border_width(GTK_CONTAINER(win), 8);
@@ -381,33 +369,38 @@ void score_ui_init(GtkWindow *parent) {
   g_signal_connect(win, "destroy", G_CALLBACK(on_win_destroy), NULL);
   GtkWidget *vb = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
   GtkWidget *top = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
-  // Selettore Traccia (ordine: Drums, Bass, Vocals, Guitar, Piano)
-  GtkWidget *lbl_trk = gtk_label_new("Traccia:");
+  GtkWidget *lbl_trk = gtk_label_new(TR(STR_SCORE_TRACK_LBL));
   combo_track = gtk_combo_box_text_new();
   gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(combo_track),
-                                 "Batteria (Notazione GM)");
+                                 "Drums (GM Percussion)");
   gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(combo_track),
-                                 "Basso (Chiave di Fa + Tab)");
+                                 "Bass (F Clef + Tab)");
   gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(combo_track),
-                                 "Voce (Chiave di Violino + Testo)");
+                                 "Vocals (G Clef + Lyrics)");
   gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(combo_track),
-                                 "Chitarra (Violino 8vb + Tab)");
+                                 "Guitar (G Clef 8vb + Tab)");
   gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(combo_track),
-                                 "Pianoforte (Grand Staff)");
+                                 "Piano (Grand Staff)");
   gtk_combo_box_set_active(GTK_COMBO_BOX(combo_track), (int)current_track);
+  gtk_widget_set_tooltip_text(combo_track, TR(TIP_SCORE_TRACK));
   g_signal_connect(combo_track, "changed", G_CALLBACK(on_track_changed), NULL);
-  // Selettore Modalità (Solista / Accompagnamento)
-  lbl_mode = gtk_label_new("Modalità:");
+  lbl_mode = gtk_label_new(TR(STR_SCORE_MODE_LBL));
   combo_mode = gtk_combo_box_text_new();
-  gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(combo_mode), "Solista");
   gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(combo_mode),
-                                 "Accompagnamento");
+                                 TR(STR_SCORE_MODE_LEAD));
+  gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(combo_mode),
+                                 TR(STR_SCORE_MODE_RHYTHM));
   gtk_combo_box_set_active(GTK_COMBO_BOX(combo_mode), 0);
+  gtk_widget_set_tooltip_text(combo_mode, TR(TIP_SCORE_MODE));
   g_signal_connect(combo_mode, "changed", G_CALLBACK(on_mode_changed), NULL);
-  GtkWidget *btn_re = gtk_button_new_with_label("Ricalcola AI");
-  GtkWidget *btn_mxml = gtk_button_new_with_label("Esporta MusicXML...");
-  GtkWidget *btn_pdf = gtk_button_new_with_label("Esporta PDF...");
-  GtkWidget *btn_quit = gtk_button_new_with_label("Quit");
+  GtkWidget *btn_re = gtk_button_new_with_label(TR(STR_SCORE_BTN_REANALYZE));
+  GtkWidget *btn_mxml = gtk_button_new_with_label(TR(STR_SCORE_BTN_MXML));
+  GtkWidget *btn_pdf = gtk_button_new_with_label(TR(STR_SCORE_BTN_PDF));
+  GtkWidget *btn_quit = gtk_button_new_with_label(TR(STR_SCORE_BTN_QUIT));
+  gtk_widget_set_tooltip_text(btn_re, TR(TIP_SCORE_REANALYZE));
+  gtk_widget_set_tooltip_text(btn_mxml, TR(TIP_SCORE_MXML));
+  gtk_widget_set_tooltip_text(btn_pdf, TR(TIP_SCORE_PDF));
+  gtk_widget_set_tooltip_text(btn_quit, TR(TIP_SCORE_QUIT));
   g_signal_connect(btn_re, "clicked", G_CALLBACK(on_reanalyze), NULL);
   g_signal_connect(btn_mxml, "clicked", G_CALLBACK(on_export_mxml), NULL);
   g_signal_connect(btn_pdf, "clicked", G_CALLBACK(on_export_pdf), NULL);

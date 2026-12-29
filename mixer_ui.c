@@ -1,3 +1,4 @@
+#include "i18n.h"
 #include "mixer_ui.h"
 #include "player.h"
 #include "score_ui.h"
@@ -17,7 +18,6 @@ static double zoom_level = 1.0;
 static double pan_center = 0.5;
 static bool auto_follow_playhead = true;
 
-// 0=none, 1=seek, 2=start_bar, 3=stop_bar, 4=pan_view
 static int drag_mode = 0;
 static double pan_drag_start_x = 0.0;
 static double pan_drag_start_center = 0.5;
@@ -168,7 +168,6 @@ static gboolean on_draw_wave(GtkWidget *widget, cairo_t *cr, gpointer idx_ptr) {
   double x_start = frac_to_x(ls, w);
   double x_stop = frac_to_x(le, w);
 
-  // Regione evidenziata del Loop A-B
   if (lp_on || has_custom_loop) {
     if (lp_on)
       cairo_set_source_rgba(cr, 0.18, 0.78, 0.45, 0.16);
@@ -178,7 +177,6 @@ static gboolean on_draw_wave(GtkWidget *widget, cairo_t *cr, gpointer idx_ptr) {
     cairo_fill(cr);
   }
 
-  // Forma d'onda
   cairo_set_source_rgb(cr, STEM_RGB[s][0], STEM_RGB[s][1], STEM_RGB[s][2]);
   for (int x = 0; x < w; x++) {
     double f = vs + ((double)x / w) * (ve - vs);
@@ -191,7 +189,6 @@ static gboolean on_draw_wave(GtkWidget *widget, cairo_t *cr, gpointer idx_ptr) {
   }
   cairo_stroke(cr);
 
-  // Maniglia IN (Verde)
   if ((lp_on || has_custom_loop) && x_start >= -12 && x_start <= w + 12) {
     cairo_set_source_rgb(cr, lp_on ? 0.18 : 0.35, lp_on ? 0.90 : 0.65,
                          lp_on ? 0.42 : 0.45);
@@ -210,7 +207,6 @@ static gboolean on_draw_wave(GtkWidget *widget, cairo_t *cr, gpointer idx_ptr) {
     }
   }
 
-  // Maniglia OUT (Rossa)
   if ((lp_on || has_custom_loop) && x_stop >= -12 && x_stop <= w + 12) {
     cairo_set_source_rgb(cr, lp_on ? 0.96 : 0.70, lp_on ? 0.26 : 0.35,
                          lp_on ? 0.26 : 0.35);
@@ -229,7 +225,6 @@ static gboolean on_draw_wave(GtkWidget *widget, cairo_t *cr, gpointer idx_ptr) {
     }
   }
 
-  // Badge Zoom sulla prima traccia quando zoom > 1x
   if (s == 0 && zoom_level > 1.0) {
     char zbuf[32];
     snprintf(zbuf, sizeof(zbuf), "ZOOM %.0fx", zoom_level);
@@ -242,7 +237,6 @@ static gboolean on_draw_wave(GtkWidget *widget, cairo_t *cr, gpointer idx_ptr) {
     cairo_show_text(cr, zbuf);
   }
 
-  // Testina di riproduzione bianca
   double px = frac_to_x(player_get_progress(), w);
   if (px >= 0 && px <= w) {
     cairo_set_source_rgb(cr, 1.0, 1.0, 1.0);
@@ -264,7 +258,6 @@ static gboolean on_wave_press(GtkWidget *w_area, GdkEventButton *ev,
   double x_start = frac_to_x(player_get_loop_start(), w);
   double x_stop = frac_to_x(player_get_loop_end(), w);
 
-  // Tasto centrale o Ctrl+Click: Pan orizzontale della vista zoomata
   if (ev->button == 2 || (ev->state & GDK_CONTROL_MASK)) {
     drag_mode = 4;
     auto_follow_playhead = false;
@@ -273,20 +266,17 @@ static gboolean on_wave_press(GtkWidget *w_area, GdkEventButton *ev,
     return TRUE;
   }
 
-  // Click destro o trascinamento vicino al bordo destro del loop: imposta OUT
   if (ev->button == 3 || fabs(ev->x - x_stop) < 10.0) {
     drag_mode = 3;
     player_set_loop_bounds(player_get_loop_start(), f);
     if (ev->button == 3)
       player_set_loop(true);
   } else if ((ev->state & GDK_SHIFT_MASK) || fabs(ev->x - x_start) < 10.0) {
-    // Shift+Click o trascinamento vicino al bordo sinistro del loop: imposta IN
     drag_mode = 2;
     player_set_loop_bounds(f, player_get_loop_end());
     if (ev->state & GDK_SHIFT_MASK)
       player_set_loop(true);
   } else {
-    // Click sinistro normale: Seek istantaneo
     drag_mode = 1;
     auto_follow_playhead = true;
     player_seek(f);
@@ -322,6 +312,7 @@ static gboolean on_wave_motion(GtkWidget *w_area, GdkEventMotion *ev,
     player_set_loop_bounds(player_get_loop_start(), f);
   return TRUE;
 }
+
 static gboolean on_wave_release(GtkWidget *w, GdkEventButton *ev, gpointer d) {
   (void)w;
   (void)ev;
@@ -425,7 +416,7 @@ GtkWidget *mixer_create_widget(void) {
     GtkWidget *lbl = gtk_label_new(titles[i]);
     gtk_widget_set_halign(lbl, GTK_ALIGN_START);
     solo_btns[i] = gtk_toggle_button_new_with_label("S");
-    gtk_widget_set_tooltip_text(solo_btns[i], "Solo traccia");
+    gtk_widget_set_tooltip_text(solo_btns[i], TR(TIP_MIXER_SOLO));
     gtk_style_context_add_class(gtk_widget_get_style_context(solo_btns[i]),
                                 "sm-btn");
     gtk_style_context_add_class(gtk_widget_get_style_context(solo_btns[i]),
@@ -433,7 +424,7 @@ GtkWidget *mixer_create_widget(void) {
     g_signal_connect(solo_btns[i], "toggled", G_CALLBACK(on_solo),
                      (gpointer)(intptr_t)i);
     mute_btns[i] = gtk_toggle_button_new_with_label("M");
-    gtk_widget_set_tooltip_text(mute_btns[i], "Mute traccia");
+    gtk_widget_set_tooltip_text(mute_btns[i], TR(TIP_MIXER_MUTE));
     gtk_style_context_add_class(gtk_widget_get_style_context(mute_btns[i]),
                                 "sm-btn");
     gtk_style_context_add_class(gtk_widget_get_style_context(mute_btns[i]),
@@ -443,7 +434,6 @@ GtkWidget *mixer_create_widget(void) {
     gtk_box_pack_start(GTK_BOX(top), lbl, TRUE, TRUE, 0);
     gtk_box_pack_end(GTK_BOX(top), mute_btns[i], FALSE, FALSE, 0);
     gtk_box_pack_end(GTK_BOX(top), solo_btns[i], FALSE, FALSE, 0);
-    // Pulsante rapido Spartito AI con icona nitida ♫
     if (i == 0 || i == 1 || i == 3 || i == 4 || i == 5) {
       ScoreTrackType trk = SCORE_TRACK_BASS;
       if (i == 0)
@@ -457,7 +447,7 @@ GtkWidget *mixer_create_widget(void) {
       else if (i == 5)
         trk = SCORE_TRACK_PIANO;
       GtkWidget *sc_btn = gtk_button_new_with_label("♫");
-      gtk_widget_set_tooltip_text(sc_btn, "Apri Spartito & Tablatura (AI)");
+      gtk_widget_set_tooltip_text(sc_btn, TR(TIP_MIXER_SCORE));
       gtk_style_context_add_class(gtk_widget_get_style_context(sc_btn),
                                   "score-btn");
       g_signal_connect(sc_btn, "clicked", G_CALLBACK(on_open_track_score),
@@ -468,6 +458,7 @@ GtkWidget *mixer_create_widget(void) {
         gtk_scale_new_with_range(GTK_ORIENTATION_HORIZONTAL, 0.0, 150.0, 1.0);
     gtk_range_set_value(GTK_RANGE(sliders[i]), i == STEM_CLICK ? 50.0 : 100.0);
     gtk_scale_set_draw_value(GTK_SCALE(sliders[i]), FALSE);
+    gtk_widget_set_tooltip_text(sliders[i], TR(TIP_MIXER_VOL));
     g_signal_connect(sliders[i], "value-changed", G_CALLBACK(on_vol),
                      (gpointer)(intptr_t)i);
     vu_bars[i] = gtk_progress_bar_new();
@@ -476,10 +467,7 @@ GtkWidget *mixer_create_widget(void) {
     gtk_box_pack_start(GTK_BOX(ctrl), vu_bars[i], FALSE, FALSE, 0);
     wave_areas[i] = gtk_drawing_area_new();
     gtk_widget_set_size_request(wave_areas[i], -1, 46);
-    gtk_widget_set_tooltip_text(
-        wave_areas[i],
-        "Click: Seek | Shift+Click: Inizio Loop (IN) | Click Destro: Fine Loop "
-        "(OUT) | Rotellina: Zoom | Ctrl+Trascina: Pan");
+    gtk_widget_set_tooltip_text(wave_areas[i], TR(TIP_MIXER_WAVE));
     gtk_widget_add_events(wave_areas[i],
                           GDK_BUTTON_PRESS_MASK | GDK_BUTTON_RELEASE_MASK |
                               GDK_POINTER_MOTION_MASK | GDK_SCROLL_MASK |

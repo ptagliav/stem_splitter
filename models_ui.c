@@ -1,3 +1,4 @@
+#include "i18n.h"
 #include "models_ui.h"
 #include "proc_silent.h"
 #include <glib/gstdio.h>
@@ -22,25 +23,25 @@ typedef struct {
 } ModelSpec;
 
 static const ModelSpec MODELS[] = {
-    {"htdemucs_fp16weights.onnx", "4 Tracce — Veloce FP16 (Consigliato)",
+    {"htdemucs_fp16weights.onnx", "4 Stems — Fast FP16 (Recommended)",
      "StemSplitio/htdemucs-onnx/resolve/main/htdemucs_fp16weights.onnx",
      174000000, true},
-    {"htdemucs.onnx", "4 Tracce — Standard FP32",
+    {"htdemucs.onnx", "4 Stems — Standard FP32",
      "StemSplitio/htdemucs-onnx/resolve/main/htdemucs.onnx", 331000000, false},
-    {"htdemucs_ft.onnx", "4 Tracce — Massima Qualità (Fine-Tuned)",
+    {"htdemucs_ft.onnx", "4 Stems — Maximum Quality (Fine-Tuned)",
      "smank/htdemucs-onnx/resolve/main/htdemucs_ft.onnx", 850000000, false},
-    {"htdemucs_6s_fp16weights.onnx", "6 Tracce (+Guitar/Piano) — Veloce FP16",
+    {"htdemucs_6s_fp16weights.onnx", "6 Stems (+Guitar/Piano) — Fast FP16",
      "StemSplitio/htdemucs-6s-onnx/resolve/main/htdemucs_6s_fp16weights.onnx",
      142000000, true},
-    {"htdemucs_6s.onnx", "6 Tracce (+Guitar/Piano) — Standard FP32",
+    {"htdemucs_6s.onnx", "6 Stems (+Guitar/Piano) — Standard FP32",
      "StemSplitio/htdemucs-6s-onnx/resolve/main/htdemucs_6s.onnx", 270000000,
      false},
-    {"logmel.onnx", "Metronomo AI — Front-end Log-Mel",
+    {"logmel.onnx", "AI Metronome — Log-Mel Front-end",
      "nilsbc/beat-this-onnx/resolve/main/logmel.onnx", 4600000, true},
-    {"beat_this_small0.onnx", "Metronomo AI — Beat & Downbeat Tracker",
+    {"beat_this_small0.onnx", "AI Metronome — Beat & Downbeat Tracker",
      "nilsbc/beat-this-onnx/resolve/main/beat_this_small0.onnx", 11000000,
      true},
-    {"basic_pitch.onnx", "Spartito Basso AI — Trascrizione MIDI",
+    {"basic_pitch.onnx", "AI Score & Tablature — Polyphonic MIDI",
      "ossia-music/basic-pitch-onnx/resolve/main/nmp.onnx", 235000, true},
 };
 
@@ -77,16 +78,15 @@ static void refresh_row_status(int idx) {
   gint64 sz = get_file_size(path);
   if (sz > 1024) {
     if (sz >= 1024 * 1024)
-      snprintf(txt, sizeof(txt), "[OK] Installato (%.1f MB)",
+      snprintf(txt, sizeof(txt), "[OK] %.1f MB",
                (double)sz / (1024.0 * 1024.0));
     else
-      snprintf(txt, sizeof(txt), "[OK] Installato (%.0f KB)",
-               (double)sz / 1024.0);
-    gtk_button_set_label(GTK_BUTTON(dl_buttons[idx]), "Reinstalla");
+      snprintf(txt, sizeof(txt), "[OK] %.0f KB", (double)sz / 1024.0);
+    gtk_button_set_label(GTK_BUTTON(dl_buttons[idx]), TR(STR_MOD_BTN_REINST));
   } else {
-    snprintf(txt, sizeof(txt), "[--] Mancante (~%.1f MB)",
+    snprintf(txt, sizeof(txt), "[--] ~%.1f MB",
              (double)MODELS[idx].approx_bytes / (1024.0 * 1024.0));
-    gtk_button_set_label(GTK_BUTTON(dl_buttons[idx]), "Scarica");
+    gtk_button_set_label(GTK_BUTTON(dl_buttons[idx]), TR(STR_MOD_BTN_DL));
   }
   gtk_label_set_text(GTK_LABEL(status_labels[idx]), txt);
 }
@@ -116,10 +116,12 @@ static gboolean on_progress_tick(gpointer data) {
     set_controls_sensitive(true);
     refresh_all_rows();
     if (prog_bar) {
-      gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(prog_bar), task_ok ? 1.0 : 0.0);
+      gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(prog_bar),
+                                    task_ok ? 1.0 : 0.0);
       gtk_progress_bar_set_text(GTK_PROGRESS_BAR(prog_bar), task_summary);
     }
-    if (win) gtk_widget_queue_draw(win);
+    if (win)
+      gtk_widget_queue_draw(win);
     return G_SOURCE_REMOVE;
   }
   if (!busy)
@@ -138,10 +140,12 @@ static gboolean on_progress_tick(gpointer data) {
         frac = 0.99;
       gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(prog_bar), frac);
       char msg[160];
-      snprintf(msg, sizeof(msg), "Scaricamento %s: %.1f / %.1f MB (%.0f%%)",
+      snprintf(msg, sizeof(msg), "%s: %.1f / %.1f MB (%.0f%%)",
                MODELS[idx].filename, (double)cur / (1024.0 * 1024.0),
                (double)tot / (1024.0 * 1024.0), frac * 100.0);
-      gtk_progress_bar_set_text(GTK_PROGRESS_BAR(prog_bar), msg); if (win) gtk_widget_queue_draw(win);
+      gtk_progress_bar_set_text(GTK_PROGRESS_BAR(prog_bar), msg);
+      if (win)
+        gtk_widget_queue_draw(win);
     }
   }
   return G_SOURCE_CONTINUE;
@@ -241,9 +245,7 @@ static gpointer worker_thread_fn(gpointer data) {
     bool ok = download_single_model(idx);
     res->ok = ok;
     snprintf(res->summary, sizeof(res->summary),
-             ok ? "%s scaricato con successo!"
-                : "Errore durante il download di %s",
-             MODELS[idx].filename);
+             ok ? "%s OK!" : "Download failed: %s", MODELS[idx].filename);
   } else if (arg->single_idx == -1) {
     int downloaded = 0, failed = 0;
     for (int i = 0; i < NUM_MODELS; i++) {
@@ -260,14 +262,14 @@ static gpointer worker_thread_fn(gpointer data) {
     }
     res->ok = (failed == 0);
     if (failed > 0)
-      snprintf(res->summary, sizeof(res->summary),
-               "Completati %d modelli, %d falliti.", downloaded, failed);
+      snprintf(res->summary, sizeof(res->summary), "Done: %d, Failed: %d",
+               downloaded, failed);
     else if (downloaded == 0)
       snprintf(res->summary, sizeof(res->summary),
-               "Tutti i modelli consigliati sono già installati!");
+               "All recommended models OK!");
     else
-      snprintf(res->summary, sizeof(res->summary),
-               "Installati %d modelli consigliati!", downloaded);
+      snprintf(res->summary, sizeof(res->summary), "Installed %d models!",
+               downloaded);
   } else if (arg->single_idx == -2) {
     int outdated = 0, checked = 0;
     for (int i = 0; i < NUM_MODELS; i++) {
@@ -284,16 +286,13 @@ static gpointer worker_thread_fn(gpointer data) {
     }
     res->ok = true;
     if (checked == 0)
-      snprintf(res->summary, sizeof(res->summary),
-               "Nessun modello installato da verificare.");
+      snprintf(res->summary, sizeof(res->summary), "No models installed.");
     else if (outdated > 0)
-      snprintf(res->summary, sizeof(res->summary),
-               "Trovati %d modelli aggiornabili su Hugging Face (clicca "
-               "Reinstalla).",
+      snprintf(res->summary, sizeof(res->summary), "Updates found: %d",
                outdated);
     else
-      snprintf(res->summary, sizeof(res->summary),
-               "Tutti i %d modelli installati sono aggiornati!", checked);
+      snprintf(res->summary, sizeof(res->summary), "All %d models up to date!",
+               checked);
   }
 
   g_free(arg);
@@ -313,28 +312,25 @@ static void start_task(int mode_idx, const char *init_msg) {
   set_controls_sensitive(false);
   gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(prog_bar), 0.0);
   gtk_progress_bar_set_text(GTK_PROGRESS_BAR(prog_bar), init_msg);
-
   TaskArg *arg = g_new0(TaskArg, 1);
   arg->single_idx = mode_idx;
   g_timeout_add(250, on_progress_tick, NULL);
   g_thread_new("models-dl", worker_thread_fn, arg);
 }
-
 static void on_dl_clicked(GtkButton *b, gpointer user_data) {
   (void)b;
   int idx = (int)(intptr_t)user_data;
-  start_task(idx, "Connessione a Hugging Face...");
+  start_task(idx, "Connecting to Hugging Face...");
 }
-
 static void on_install_rec_clicked(GtkButton *b, gpointer user_data) {
   (void)b;
   (void)user_data;
-  start_task(-1, "Verifica e download set consigliato...");
+  start_task(-1, "Checking recommended set...");
 }
 static void on_check_updates_clicked(GtkButton *b, gpointer user_data) {
   (void)b;
   (void)user_data;
-  start_task(-2, "Controllo versioni modelli su Hugging Face...");
+  start_task(-2, "Checking updates...");
 }
 static void on_close_win(GtkButton *b, gpointer user_data) {
   (void)b;
@@ -361,7 +357,7 @@ void models_ui_show(void) {
 }
 void models_ui_init(GtkWindow *parent) {
   win = gtk_window_new(GTK_WINDOW_TOPLEVEL);
-  gtk_window_set_title(GTK_WINDOW(win), "Gestione & Aggiornamento Modelli AI");
+  gtk_window_set_title(GTK_WINDOW(win), TR(STR_MOD_WIN_TITLE));
   gtk_window_set_transient_for(GTK_WINDOW(win), parent);
   gtk_window_set_default_size(GTK_WINDOW(win), 650, 420);
   gtk_container_set_border_width(GTK_CONTAINER(win), 12);
@@ -369,10 +365,10 @@ void models_ui_init(GtkWindow *parent) {
                    NULL);
   GtkWidget *vb = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
   GtkWidget *hdr = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
-  btn_rec = gtk_button_new_with_label(
-      "Scarica Set Consigliato (4+6 Tracce + Metronomo + Basso)");
-  btn_check_models =
-      gtk_button_new_with_label("Verifica Aggiornamenti Modelli");
+  btn_rec = gtk_button_new_with_label(TR(STR_MOD_BTN_REC));
+  btn_check_models = gtk_button_new_with_label(TR(STR_MOD_BTN_CHECK));
+  gtk_widget_set_tooltip_text(btn_rec, TR(TIP_MOD_REC));
+  gtk_widget_set_tooltip_text(btn_check_models, TR(TIP_MOD_CHECK));
   g_signal_connect(btn_rec, "clicked", G_CALLBACK(on_install_rec_clicked),
                    NULL);
   g_signal_connect(btn_check_models, "clicked",
@@ -389,7 +385,8 @@ void models_ui_init(GtkWindow *parent) {
     gtk_widget_set_hexpand(lbl_name, TRUE);
     status_labels[i] = gtk_label_new("");
     gtk_widget_set_halign(status_labels[i], GTK_ALIGN_END);
-    dl_buttons[i] = gtk_button_new_with_label("Scarica");
+    dl_buttons[i] = gtk_button_new_with_label(TR(STR_MOD_BTN_DL));
+    gtk_widget_set_tooltip_text(dl_buttons[i], TR(TIP_MOD_DL));
     g_signal_connect(dl_buttons[i], "clicked", G_CALLBACK(on_dl_clicked),
                      (gpointer)(intptr_t)i);
     gtk_grid_attach(GTK_GRID(grid), lbl_name, 0, i, 1, 1);
@@ -403,11 +400,11 @@ void models_ui_init(GtkWindow *parent) {
   gtk_box_pack_start(GTK_BOX(vb), sw, TRUE, TRUE, 0);
   prog_bar = gtk_progress_bar_new();
   gtk_progress_bar_set_show_text(GTK_PROGRESS_BAR(prog_bar), TRUE);
-  gtk_progress_bar_set_text(GTK_PROGRESS_BAR(prog_bar),
-                            "Pronto (cartella: onnx_out/)");
+  gtk_progress_bar_set_text(GTK_PROGRESS_BAR(prog_bar), TR(STR_MOD_READY_MSG));
   gtk_box_pack_start(GTK_BOX(vb), prog_bar, FALSE, FALSE, 0);
   GtkWidget *bot = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
-  GtkWidget *btn_close = gtk_button_new_with_label("Chiudi");
+  GtkWidget *btn_close = gtk_button_new_with_label(TR(STR_MOD_BTN_CLOSE));
+  gtk_widget_set_tooltip_text(btn_close, TR(TIP_MOD_CLOSE));
   g_signal_connect(btn_close, "clicked", G_CALLBACK(on_close_win), NULL);
   gtk_box_pack_end(GTK_BOX(bot), btn_close, FALSE, FALSE, 0);
   gtk_box_pack_start(GTK_BOX(vb), bot, FALSE, FALSE, 0);

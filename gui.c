@@ -1,6 +1,7 @@
 #include "chord_grid_ui.h"
 #include "deck_ui.h"
 #include "dialogs_ui.h"
+#include "i18n.h"
 #include "library.h"
 #include "lyrics_ui.h"
 #include "mixer_ui.h"
@@ -47,9 +48,9 @@ static void on_set_lib_dir(GtkMenuItem *m, gpointer d) {
   (void)m;
   (void)d;
   GtkWidget *fc = gtk_file_chooser_dialog_new(
-      "Scegli cartella Libreria Stem", GTK_WINDOW(main_win),
-      GTK_FILE_CHOOSER_ACTION_SELECT_FOLDER, "_Annulla", GTK_RESPONSE_CANCEL,
-      "_Seleziona", GTK_RESPONSE_ACCEPT, NULL);
+      TR(STR_MENU_DIR), GTK_WINDOW(main_win),
+      GTK_FILE_CHOOSER_ACTION_SELECT_FOLDER, "_Cancel", GTK_RESPONSE_CANCEL,
+      "_OK", GTK_RESPONSE_ACCEPT, NULL);
   gtk_file_chooser_set_filename(GTK_FILE_CHOOSER(fc), library_get_dir());
 
   if (gtk_dialog_run(GTK_DIALOG(fc)) == GTK_RESPONSE_ACCEPT) {
@@ -64,6 +65,19 @@ static void on_set_lib_dir(GtkMenuItem *m, gpointer d) {
     g_free(new_dir);
   }
   gtk_widget_destroy(fc);
+}
+
+static void on_select_lang(GtkMenuItem *m, gpointer lang_ptr) {
+  (void)m;
+  AppLang chosen = (AppLang)(intptr_t)lang_ptr;
+  if (chosen == i18n_get_lang())
+    return;
+  i18n_set_lang(chosen);
+  GtkWidget *dlg = gtk_message_dialog_new(
+      GTK_WINDOW(main_win), GTK_DIALOG_MODAL, GTK_MESSAGE_INFO, GTK_BUTTONS_OK,
+      "%s", TR(STR_LANG_CHANGED_MSG));
+  gtk_dialog_run(GTK_DIALOG(dlg));
+  gtk_widget_destroy(dlg);
 }
 
 static void on_open_split(GtkMenuItem *m, gpointer d) {
@@ -126,6 +140,14 @@ static void on_quit(GtkWidget *w, gpointer d) {
 
 int main(int argc, char **argv) {
   gtk_init(&argc, &argv);
+  i18n_init();
+
+  GtkSettings *settings = gtk_settings_get_default();
+  if (settings) {
+    g_object_set(settings, "gtk-enable-tooltips", TRUE, "gtk-tooltip-timeout",
+                 350, NULL);
+  }
+
   gtk_window_set_default_icon_name("stem_splitter");
   deck_apply_css();
   player_init();
@@ -144,35 +166,46 @@ int main(int argc, char **argv) {
   gtk_container_add(GTK_CONTAINER(main_win), vbox);
 
   GtkWidget *top = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
-  status_lbl = gtk_label_new("Seleziona un brano dal menu ☰");
+  status_lbl = gtk_label_new(TR(STR_STATUS_SELECT));
   gtk_widget_set_halign(status_lbl, GTK_ALIGN_START);
 
   GtkWidget *mbtn = gtk_menu_button_new();
-  gtk_button_set_label(GTK_BUTTON(mbtn), "☰ Menu ▾");
+  gtk_button_set_label(GTK_BUTTON(mbtn), TR(STR_MENU_BTN));
+  gtk_widget_set_tooltip_text(mbtn, TR(STR_STATUS_SELECT));
   gtk_style_context_add_class(gtk_widget_get_style_context(mbtn), "step-btn");
 
   GtkWidget *menu = gtk_menu_new();
-  GtkWidget *mi1 =
-      gtk_menu_item_new_with_label("Separazione Nuovo Brano (AI)...");
-  GtkWidget *mi2 = gtk_menu_item_new_with_label("Libreria Brani Splittati...");
-  GtkWidget *mi_dir = gtk_menu_item_new_with_label("Percorso Libreria...");
+  GtkWidget *mi1 = gtk_menu_item_new_with_label(TR(STR_MENU_SPLIT));
+  GtkWidget *mi2 = gtk_menu_item_new_with_label(TR(STR_MENU_LIB));
+  GtkWidget *mi_dir = gtk_menu_item_new_with_label(TR(STR_MENU_DIR));
   GtkWidget *sep1 = gtk_separator_menu_item_new();
-  GtkWidget *mi_chords =
-      gtk_menu_item_new_with_label("Griglia Accordi & Lyrics...");
-  GtkWidget *mi_score =
-      gtk_menu_item_new_with_label("Spartito & Tablatura (AI)...");
-  GtkWidget *mi_lyrics = gtk_menu_item_new_with_label("Editor Testo Brano...");
+  GtkWidget *mi_chords = gtk_menu_item_new_with_label(TR(STR_MENU_CHORDS));
+  GtkWidget *mi_score = gtk_menu_item_new_with_label(TR(STR_MENU_SCORE));
+  GtkWidget *mi_lyrics = gtk_menu_item_new_with_label(TR(STR_MENU_LYRICS));
   GtkWidget *sep2 = gtk_separator_menu_item_new();
-  GtkWidget *mi_models =
-      gtk_menu_item_new_with_label("Gestione & Download Modelli AI...");
-  GtkWidget *mi_upd =
-      gtk_menu_item_new_with_label("Controlla Aggiornamenti App...");
+  GtkWidget *mi_models = gtk_menu_item_new_with_label(TR(STR_MENU_MODELS));
+  GtkWidget *mi_upd = gtk_menu_item_new_with_label(TR(STR_MENU_UPD));
   GtkWidget *sep_ai = gtk_separator_menu_item_new();
-  GtkWidget *mi_zp = gtk_menu_item_new_with_label("Zoom Tracce + (2x..8x)");
-  GtkWidget *mi_zm = gtk_menu_item_new_with_label("Zoom Tracce -");
-  GtkWidget *mi_z1 = gtk_menu_item_new_with_label("Zoom Tracce Reset (1x)");
+  GtkWidget *mi_zp = gtk_menu_item_new_with_label(TR(STR_MENU_ZOOM_IN));
+  GtkWidget *mi_zm = gtk_menu_item_new_with_label(TR(STR_MENU_ZOOM_OUT));
+  GtkWidget *mi_z1 = gtk_menu_item_new_with_label(TR(STR_MENU_ZOOM_RST));
   GtkWidget *sep3 = gtk_separator_menu_item_new();
-  GtkWidget *mi_quit = gtk_menu_item_new_with_label("Quit");
+
+  // Sottomenu Lingua / Language (IT / EN / FR / ES)
+  GtkWidget *mi_lang = gtk_menu_item_new_with_label(TR(STR_MENU_LANG));
+  GtkWidget *lang_sub = gtk_menu_new();
+  const char *lang_names[LANG_COUNT] = {"Italiano", "English", "Français",
+                                        "Español"};
+  for (int l = 0; l < LANG_COUNT; l++) {
+    GtkWidget *li = gtk_menu_item_new_with_label(lang_names[l]);
+    g_signal_connect(li, "activate", G_CALLBACK(on_select_lang),
+                     (gpointer)(intptr_t)l);
+    gtk_menu_shell_append(GTK_MENU_SHELL(lang_sub), li);
+  }
+  gtk_menu_item_set_submenu(GTK_MENU_ITEM(mi_lang), lang_sub);
+
+  GtkWidget *sep4 = gtk_separator_menu_item_new();
+  GtkWidget *mi_quit = gtk_menu_item_new_with_label(TR(STR_MENU_QUIT));
 
   g_signal_connect(mi1, "activate", G_CALLBACK(on_open_split), NULL);
   g_signal_connect(mi2, "activate", G_CALLBACK(on_open_lib), NULL);
@@ -205,6 +238,8 @@ int main(int argc, char **argv) {
   gtk_menu_shell_append(GTK_MENU_SHELL(menu), mi_zm);
   gtk_menu_shell_append(GTK_MENU_SHELL(menu), mi_z1);
   gtk_menu_shell_append(GTK_MENU_SHELL(menu), sep3);
+  gtk_menu_shell_append(GTK_MENU_SHELL(menu), mi_lang);
+  gtk_menu_shell_append(GTK_MENU_SHELL(menu), sep4);
   gtk_menu_shell_append(GTK_MENU_SHELL(menu), mi_quit);
   gtk_widget_show_all(menu);
   gtk_menu_button_set_popup(GTK_MENU_BUTTON(mbtn), menu);

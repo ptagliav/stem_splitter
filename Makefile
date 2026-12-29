@@ -48,7 +48,7 @@ endif
 CLI_BIN = stem_splitter$(EXT)
 GUI_BIN = gui_splitter$(EXT)
 
-C_SRCS = gui.c dialogs_ui.c split_dlg.c deck_ui.c pitch_ui.c chord_grid_ui.c \
+C_SRCS = gui.c i18n.c dialogs_ui.c split_dlg.c deck_ui.c pitch_ui.c chord_grid_ui.c \
          lyrics_sync_ui.c lrc_engine.c lyrics_ui.c lyrics_net.c \
          bass_pitch.c bass_score.c bass_glyphs.c bass_draw.c bass_pdf.c bass_mxml.c \
          guitar_pitch.c guitar_score.c guitar_draw.c guitar_pdf.c guitar_mxml.c \

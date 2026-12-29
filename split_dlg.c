@@ -1,3 +1,4 @@
+#include "i18n.h"
 #include "library.h"
 #include "models_ui.h"
 #include "split_dlg.h"
@@ -54,6 +55,7 @@ void split_dlg_cleanup(void) {
 }
 
 static gboolean on_io(GIOChannel *ch, GIOCondition cond, gpointer d) {
+  (void)d;
   if (cond & (G_IO_HUP | G_IO_ERR | G_IO_NVAL)) {
     g_io_channel_unref(ch);
     return FALSE;
@@ -68,13 +70,13 @@ static gboolean on_io(GIOChannel *ch, GIOCondition cond, gpointer d) {
       gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(prog_bar), frac);
       char txt[64];
       if (done == 0)
-        snprintf(txt, sizeof(txt), "0%% — Calcolo tempo rimanente...");
+        snprintf(txt, sizeof(txt), "0%% — ETA...");
       else {
         double el =
             (g_get_monotonic_time() - start_us - paused_tot_us) / 1000000.0;
         int eta = (int)((el / done) * (tot - done));
-        snprintf(txt, sizeof(txt), "%.0f%% — Tempo al termine: %02d:%02d",
-                 frac * 100.0, eta / 60, eta % 60);
+        snprintf(txt, sizeof(txt), "%.0f%% — ETA: %02d:%02d", frac * 100.0,
+                 eta / 60, eta % 60);
       }
       gtk_progress_bar_set_text(GTK_PROGRESS_BAR(prog_bar), txt);
     }
@@ -84,7 +86,7 @@ static gboolean on_io(GIOChannel *ch, GIOCondition cond, gpointer d) {
 }
 
 static void reset_ui_state(const char *msg, bool update_main_lbl) {
-  gtk_button_set_label(GTK_BUTTON(btn_pause), "Pausa");
+  gtk_button_set_label(GTK_BUTTON(btn_pause), TR(STR_SPLIT_BTN_PAUSE));
   gtk_widget_set_sensitive(btn_pause, FALSE);
   gtk_widget_set_sensitive(btn_run, TRUE);
   gtk_widget_set_sensitive(combo_stems, TRUE);
@@ -96,32 +98,35 @@ static void reset_ui_state(const char *msg, bool update_main_lbl) {
 }
 
 static void on_done(GPid p, gint st, gpointer d) {
+  (void)d;
   watch_id = 0;
   g_spawn_close_pid(p);
   pid = 0;
   paused = false;
   if (st == 0) {
-    gtk_button_set_label(GTK_BUTTON(btn_pause), "Pausa");
+    gtk_button_set_label(GTK_BUTTON(btn_pause), TR(STR_SPLIT_BTN_PAUSE));
     gtk_widget_set_sensitive(btn_pause, FALSE);
     gtk_widget_set_sensitive(btn_run, TRUE);
     gtk_widget_set_sensitive(combo_stems, TRUE);
     gtk_widget_set_sensitive(combo_qual, TRUE);
     gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(prog_bar), 1.0);
-    gtk_progress_bar_set_text(GTK_PROGRESS_BAR(prog_bar), "100% — Completato!");
+    gtk_progress_bar_set_text(GTK_PROGRESS_BAR(prog_bar), "100% — OK!");
     if (done_cb)
       done_cb(last_out);
   } else {
     clean_incomplete();
-    reset_ui_state("Errore separazione.", true);
+    reset_ui_state("Separation error.", true);
   }
 }
 
 static void on_quit_split(GtkButton *b, gpointer d) {
+  (void)b;
+  (void)d;
   bool was_running = (pid != 0);
   split_dlg_cleanup();
   paused = false;
   if (was_running)
-    reset_ui_state("Separazione annullata (file rimossi).", true);
+    reset_ui_state(TR(STR_SPLIT_WAIT_MSG), true);
   gtk_widget_hide(win);
 }
 
@@ -139,6 +144,7 @@ static void win_toggle_suspend(HANDLE hProc, bool suspend) {
 #endif
 
 static void on_pause(GtkButton *b, gpointer d) {
+  (void)d;
   if (pid == 0)
     return;
   paused = !paused;
@@ -149,8 +155,9 @@ static void on_pause(GtkButton *b, gpointer d) {
 #else
     kill(pid, SIGSTOP);
 #endif
-    gtk_button_set_label(b, "Riprendi");
-    gtk_progress_bar_set_text(GTK_PROGRESS_BAR(prog_bar), "In pausa");
+    gtk_button_set_label(b, TR(STR_SPLIT_BTN_RESUME));
+    gtk_progress_bar_set_text(GTK_PROGRESS_BAR(prog_bar),
+                              TR(STR_SPLIT_BTN_PAUSE));
   } else {
     paused_tot_us += (g_get_monotonic_time() - pause_us);
 #ifdef _WIN32
@@ -158,11 +165,12 @@ static void on_pause(GtkButton *b, gpointer d) {
 #else
     kill(pid, SIGCONT);
 #endif
-    gtk_button_set_label(b, "Pausa");
+    gtk_button_set_label(b, TR(STR_SPLIT_BTN_PAUSE));
   }
 }
 
 static void on_stems_changed(GtkComboBox *cb, gpointer d) {
+  (void)d;
   int stems_idx = gtk_combo_box_get_active(cb);
   if (stems_idx == 1 &&
       gtk_combo_box_get_active(GTK_COMBO_BOX(combo_qual)) == 2) {
@@ -171,6 +179,7 @@ static void on_stems_changed(GtkComboBox *cb, gpointer d) {
 }
 
 static void on_qual_changed(GtkComboBox *cb, gpointer d) {
+  (void)d;
   int qual_idx = gtk_combo_box_get_active(cb);
   if (qual_idx == 2 &&
       gtk_combo_box_get_active(GTK_COMBO_BOX(combo_stems)) == 1) {
@@ -199,7 +208,6 @@ static bool resolve_model_path(char *out_path, size_t sz) {
   if (g_file_test(out_path, G_FILE_TEST_EXISTS))
     return true;
 
-  // Cerca qualsiasi altro modello compatibile già scaricato in onnx_out/
   const char *fallbacks_6s[] = {"onnx_out/htdemucs_6s_fp16weights.onnx",
                                 "onnx_out/htdemucs_6s.onnx", NULL};
   const char *fallbacks_4s[] = {"onnx_out/htdemucs_fp16weights.onnx",
@@ -213,7 +221,6 @@ static bool resolve_model_path(char *out_path, size_t sz) {
       return true;
     }
   }
-  // Ultimo tentativo tra tutti i modelli disponibili
   const char **other_list = (stems_idx == 1) ? fallbacks_4s : fallbacks_6s;
   for (int i = 0; other_list[i]; i++) {
     if (g_file_test(other_list[i], G_FILE_TEST_EXISTS)) {
@@ -225,6 +232,8 @@ static bool resolve_model_path(char *out_path, size_t sz) {
 }
 
 static void on_run(GtkButton *b, gpointer d) {
+  (void)b;
+  (void)d;
   char *file = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(chooser));
   if (!file)
     return;
@@ -255,12 +264,11 @@ static void on_run(GtkButton *b, gpointer d) {
     gtk_widget_set_sensitive(btn_run, FALSE);
     gtk_widget_set_sensitive(combo_stems, FALSE);
     gtk_widget_set_sensitive(combo_qual, FALSE);
-    gtk_button_set_label(GTK_BUTTON(btn_pause), "Pausa");
+    gtk_button_set_label(GTK_BUTTON(btn_pause), TR(STR_SPLIT_BTN_PAUSE));
     gtk_widget_set_sensitive(btn_pause, TRUE);
     gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(prog_bar), 0.0);
-    gtk_progress_bar_set_text(GTK_PROGRESS_BAR(prog_bar),
-                              "Avvio modello AI...");
-    gtk_label_set_text(st_lbl, "Separazione in corso...");
+    gtk_progress_bar_set_text(GTK_PROGRESS_BAR(prog_bar), "AI starting...");
+    gtk_label_set_text(st_lbl, "Separating...");
 #ifdef _WIN32
     GIOChannel *ch = g_io_channel_win32_new_fd(out_fd);
 #else
@@ -279,7 +287,7 @@ void split_dlg_init(GtkWindow *parent, GtkLabel *status_lbl,
   st_lbl = status_lbl;
   done_cb = on_done_cb;
   win = gtk_window_new(GTK_WINDOW_TOPLEVEL);
-  gtk_window_set_title(GTK_WINDOW(win), "Separazione Nuovo Brano (AI)");
+  gtk_window_set_title(GTK_WINDOW(win), TR(STR_SPLIT_WIN_TITLE));
   gtk_window_set_transient_for(GTK_WINDOW(win), parent);
   gtk_window_set_default_size(GTK_WINDOW(win), 540, 145);
   gtk_container_set_border_width(GTK_CONTAINER(win), 12);
@@ -290,12 +298,18 @@ void split_dlg_init(GtkWindow *parent, GtkLabel *status_lbl,
             *r1 = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6),
             *r2 = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
 
-  chooser =
-      gtk_file_chooser_button_new("Scegli brano", GTK_FILE_CHOOSER_ACTION_OPEN);
-  btn_run = gtk_button_new_with_label("Separa");
-  btn_pause = gtk_button_new_with_label("Pausa");
+  chooser = gtk_file_chooser_button_new(TR(STR_SPLIT_CHOOSER),
+                                        GTK_FILE_CHOOSER_ACTION_OPEN);
+  btn_run = gtk_button_new_with_label(TR(STR_SPLIT_BTN_RUN));
+  btn_pause = gtk_button_new_with_label(TR(STR_SPLIT_BTN_PAUSE));
   gtk_widget_set_sensitive(btn_pause, FALSE);
-  btn_quit = gtk_button_new_with_label("Quit");
+  btn_quit = gtk_button_new_with_label(TR(STR_SPLIT_BTN_QUIT));
+
+  gtk_widget_set_tooltip_text(chooser, TR(TIP_SPLIT_CHOOSER));
+  gtk_widget_set_tooltip_text(btn_run, TR(TIP_SPLIT_RUN));
+  gtk_widget_set_tooltip_text(btn_pause, TR(TIP_SPLIT_PAUSE));
+  gtk_widget_set_tooltip_text(btn_quit, TR(TIP_SPLIT_QUIT));
+
   g_signal_connect(btn_run, "clicked", G_CALLBACK(on_run), NULL);
   g_signal_connect(btn_pause, "clicked", G_CALLBACK(on_pause), NULL);
   g_signal_connect(btn_quit, "clicked", G_CALLBACK(on_quit_split), NULL);
@@ -303,23 +317,24 @@ void split_dlg_init(GtkWindow *parent, GtkLabel *status_lbl,
   gtk_box_pack_start(GTK_BOX(r1), btn_run, FALSE, FALSE, 0);
   gtk_box_pack_start(GTK_BOX(r1), btn_pause, FALSE, FALSE, 0);
   gtk_box_pack_start(GTK_BOX(r1), btn_quit, FALSE, FALSE, 0);
-
-  GtkWidget *lbl_stems = gtk_label_new("Tracce:");
+  GtkWidget *lbl_stems = gtk_label_new(TR(STR_SPLIT_LBL_STEMS));
   combo_stems = gtk_combo_box_text_new();
   gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(combo_stems),
-                                 "4 Tracce (Drums, Bass, Other, Vocals)");
+                                 TR(STR_SPLIT_STEMS_4));
   gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(combo_stems),
-                                 "6 Tracce (+ Guitar, Piano)");
+                                 TR(STR_SPLIT_STEMS_6));
   gtk_combo_box_set_active(GTK_COMBO_BOX(combo_stems), 0);
-  GtkWidget *lbl_qual = gtk_label_new("Precisione:");
+  gtk_widget_set_tooltip_text(combo_stems, TR(TIP_SPLIT_STEMS));
+  GtkWidget *lbl_qual = gtk_label_new(TR(STR_SPLIT_LBL_QUAL));
   combo_qual = gtk_combo_box_text_new();
   gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(combo_qual),
-                                 "Veloce (FP16)");
+                                 TR(STR_SPLIT_QUAL_FAST));
   gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(combo_qual),
-                                 "Standard (FP32)");
+                                 TR(STR_SPLIT_QUAL_STD));
   gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(combo_qual),
-                                 "Massima (Fine-Tuned)");
+                                 TR(STR_SPLIT_QUAL_MAX));
   gtk_combo_box_set_active(GTK_COMBO_BOX(combo_qual), 0);
+  gtk_widget_set_tooltip_text(combo_qual, TR(TIP_SPLIT_QUAL));
   g_signal_connect(combo_stems, "changed", G_CALLBACK(on_stems_changed), NULL);
   g_signal_connect(combo_qual, "changed", G_CALLBACK(on_qual_changed), NULL);
   gtk_box_pack_start(GTK_BOX(r2), lbl_stems, FALSE, FALSE, 0);
@@ -328,8 +343,7 @@ void split_dlg_init(GtkWindow *parent, GtkLabel *status_lbl,
   gtk_box_pack_start(GTK_BOX(r2), combo_qual, FALSE, FALSE, 0);
   prog_bar = gtk_progress_bar_new();
   gtk_progress_bar_set_show_text(GTK_PROGRESS_BAR(prog_bar), TRUE);
-  gtk_progress_bar_set_text(GTK_PROGRESS_BAR(prog_bar),
-                            "In attesa di un brano");
+  gtk_progress_bar_set_text(GTK_PROGRESS_BAR(prog_bar), TR(STR_SPLIT_WAIT_MSG));
   gtk_box_pack_start(GTK_BOX(vb), r1, FALSE, FALSE, 0);
   gtk_box_pack_start(GTK_BOX(vb), r2, FALSE, FALSE, 0);
   gtk_box_pack_start(GTK_BOX(vb), prog_bar, FALSE, FALSE, 0);
