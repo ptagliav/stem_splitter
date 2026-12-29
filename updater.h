@@ -5,7 +5,7 @@
 #include <stdbool.h>
 
 #ifndef APP_VERSION
-#define APP_VERSION "1.6.0"
+#define APP_VERSION "1.6.1"
 #endif
 
 void updater_init(GtkWindow *parent, GtkLabel *status_lbl);
