@@ -234,9 +234,9 @@ bool bass_pitch_analyze_song_onnx(const float *bass_44k,
     ort->ReleaseEnv(env);
     return false;
   }
-  if (!bp_ok(ort, ort->SetIntraOpNumThreads(opts, 1)) ||
+  if (!bp_ok(ort, ort->SetIntraOpNumThreads(opts, 2)) ||
       !bp_ok(ort,
-             ort->SetSessionGraphOptimizationLevel(opts, ORT_ENABLE_BASIC)) ||
+             ort->SetSessionGraphOptimizationLevel(opts, ORT_ENABLE_ALL)) ||
       !bp_ok(ort, ort->DisableCpuMemArena(opts)) ||
       !bp_ok(ort, ort->DisableMemPattern(opts))) {
     ort->ReleaseSessionOptions(opts);
@@ -327,17 +327,18 @@ bool bass_pitch_analyze_song_onnx(const float *bass_44k,
 
   size_t offset = 0;
   size_t total_bp_frames = 0;
+  bool run_ok = true;
 
   while (offset < len_22k) {
     memset(win_buf, 0, BP_WIN_SAMPLES * sizeof(float));
     size_t copy_n = (len_22k - offset < BP_WIN_SAMPLES) ? (len_22k - offset)
                                                         : BP_WIN_SAMPLES;
     memcpy(win_buf, wav_22k + offset, copy_n * sizeof(float));
-
     OrtValue *outs[2] = {NULL, NULL};
     if (!bp_ok(ort, ort->Run(sess, NULL, in_names,
                              (const OrtValue *const *)&in_tensor, 1, out_names,
                              2, outs))) {
+      run_ok = false;
       break;
     }
     float *notes_data = NULL, *onsets_data = NULL;
@@ -346,6 +347,7 @@ bool bass_pitch_analyze_song_onnx(const float *bass_44k,
                ort->GetTensorMutableData(outs[1], (void **)&onsets_data))) {
       ort->ReleaseValue(outs[0]);
       ort->ReleaseValue(outs[1]);
+      run_ok = false;
       break;
     }
     size_t base_frame = offset / BP_HOP_SAMPLES;
@@ -372,6 +374,18 @@ bool bass_pitch_analyze_song_onnx(const float *bass_44k,
     if (offset + copy_n >= len_22k)
       break;
     offset += BP_STEP_SAMPLES;
+  }
+  if (!run_ok || total_bp_frames == 0) {
+    ort->ReleaseValue(in_tensor);
+    ort->ReleaseMemoryInfo(mem);
+    ort->ReleaseSession(sess);
+    ort->ReleaseSessionOptions(opts);
+    ort->ReleaseEnv(env);
+    free(win_buf);
+    free(onset_probs);
+    free(note_probs);
+    free(wav_22k);
+    return false;
   }
   // 2. Soglia RMS calibrata: taglia il bleed iniziale ma cattura ghost notes e
   // fade-out

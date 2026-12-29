@@ -9,6 +9,7 @@ static GtkWidget *sliders[STEMS];
 static GtkWidget *mute_btns[STEMS];
 static GtkWidget *solo_btns[STEMS];
 static GtkWidget *wave_areas[STEMS];
+static guint mixer_tick_id = 0;
 static double zoom_level = 1.0;
 static int drag_mode = 0; // 0=none, 1=seek, 2=start_bar, 3=stop_bar
 
@@ -44,7 +45,7 @@ static void apply_mixer_css(void) {
 
 static void update_optional_rows_visibility(void) {
   for (int s = 4; s <= 5; s++) {
-    if (GTK_IS_WIDGET(track_rows[s])) {
+    if (track_rows[s] && GTK_IS_WIDGET(track_rows[s])) {
       bool has_stem = (player_get_stem_buffer(s) != NULL);
       if (has_stem) {
         gtk_widget_set_no_show_all(track_rows[s], FALSE);
@@ -60,12 +61,12 @@ static void update_optional_rows_visibility(void) {
 void mixer_sync_ui(void) {
   update_optional_rows_visibility();
   for (int i = 0; i < STEMS; i++) {
-    if (GTK_IS_RANGE(sliders[i]))
+    if (sliders[i] && GTK_IS_RANGE(sliders[i]))
       gtk_range_set_value(GTK_RANGE(sliders[i]), player_get_gain(i) * 100.0);
-    if (GTK_IS_TOGGLE_BUTTON(mute_btns[i]))
+    if (mute_btns[i] && GTK_IS_TOGGLE_BUTTON(mute_btns[i]))
       gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(mute_btns[i]),
                                    player_get_mute(i));
-    if (GTK_IS_TOGGLE_BUTTON(solo_btns[i]))
+    if (solo_btns[i] && GTK_IS_TOGGLE_BUTTON(solo_btns[i]))
       gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(solo_btns[i]),
                                    player_get_solo(i));
   }
@@ -224,25 +225,52 @@ static void on_solo(GtkToggleButton *b, gpointer idx) {
 }
 
 static gboolean on_mixer_tick(gpointer d) {
+  if (!track_rows[0] || !GTK_IS_WIDGET(track_rows[0])) {
+    mixer_tick_id = 0;
+    return G_SOURCE_REMOVE;
+  }
   update_optional_rows_visibility();
   for (int i = 0; i < STEMS; i++) {
+    if (!track_rows[i] || !GTK_IS_WIDGET(track_rows[i]))
+      continue;
     if (!gtk_widget_get_visible(track_rows[i]))
       continue;
-    if (GTK_IS_PROGRESS_BAR(vu_bars[i]))
+    if (vu_bars[i] && GTK_IS_PROGRESS_BAR(vu_bars[i]))
       gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(vu_bars[i]),
                                     player_get_peak(i));
-    if (GTK_IS_WIDGET(wave_areas[i]))
+    if (wave_areas[i] && GTK_IS_WIDGET(wave_areas[i]))
       gtk_widget_queue_draw(wave_areas[i]);
   }
   return G_SOURCE_CONTINUE;
 }
 
+static void on_mixer_destroy(GtkWidget *w, gpointer d) {
+  if (mixer_tick_id > 0) {
+    g_source_remove(mixer_tick_id);
+    mixer_tick_id = 0;
+  }
+  for (int i = 0; i < STEMS; i++) {
+    track_rows[i] = NULL;
+    vu_bars[i] = NULL;
+    sliders[i] = NULL;
+    mute_btns[i] = NULL;
+    solo_btns[i] = NULL;
+    wave_areas[i] = NULL;
+  }
+}
+
 GtkWidget *mixer_create_widget(void) {
+  if (mixer_tick_id > 0) {
+    g_source_remove(mixer_tick_id);
+    mixer_tick_id = 0;
+  }
+
   apply_mixer_css();
   GtkWidget *vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 3);
+  g_signal_connect(vbox, "destroy", G_CALLBACK(on_mixer_destroy), NULL);
 
-  const char *titles[STEMS] = {"🥁 DRUMS",  "🎸 BASS",  "🎹 OTHER", "🎤 VOCALS",
-                               "🎸 GUITAR", "🎹 PIANO", "⏱ CLICK"};
+  const char *titles[STEMS] = {"DRUMS",  "BASS",  "OTHER", "VOCALS",
+                               "GUITAR", "PIANO", "CLICK"};
   for (int i = 0; i < STEMS; i++) {
     GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     track_rows[i] = row;
@@ -276,20 +304,16 @@ GtkWidget *mixer_create_widget(void) {
     gtk_box_pack_start(GTK_BOX(top), lbl, TRUE, TRUE, 0);
     gtk_box_pack_end(GTK_BOX(top), mute_btns[i], FALSE, FALSE, 0);
     gtk_box_pack_end(GTK_BOX(top), solo_btns[i], FALSE, FALSE, 0);
-
     sliders[i] =
         gtk_scale_new_with_range(GTK_ORIENTATION_HORIZONTAL, 0.0, 150.0, 1.0);
     gtk_range_set_value(GTK_RANGE(sliders[i]), i == STEM_CLICK ? 50.0 : 100.0);
     gtk_scale_set_draw_value(GTK_SCALE(sliders[i]), FALSE);
     g_signal_connect(sliders[i], "value-changed", G_CALLBACK(on_vol),
                      (gpointer)(intptr_t)i);
-
     vu_bars[i] = gtk_progress_bar_new();
-
     gtk_box_pack_start(GTK_BOX(ctrl), top, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(ctrl), sliders[i], FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(ctrl), vu_bars[i], FALSE, FALSE, 0);
-
     wave_areas[i] = gtk_drawing_area_new();
     gtk_widget_set_size_request(wave_areas[i], -1, 46);
     gtk_widget_add_events(wave_areas[i], GDK_BUTTON_PRESS_MASK |
@@ -311,6 +335,6 @@ GtkWidget *mixer_create_widget(void) {
       gtk_widget_hide(row);
     }
   }
-  g_timeout_add(50, on_mixer_tick, NULL);
+  mixer_tick_id = g_timeout_add(50, on_mixer_tick, NULL);
   return vbox;
 }

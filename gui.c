@@ -3,6 +3,8 @@
 #include "chord_grid_ui.h"
 #include "deck_ui.h"
 #include "dialogs_ui.h"
+#include "guitar_score.h"
+#include "guitar_score_ui.h"
 #include "library.h"
 #include "lyrics_ui.h"
 #include "mixer_ui.h"
@@ -25,6 +27,7 @@ static void on_song_loaded(const char *folder, const char *title,
   chord_grid_load_song(folder);
   lyrics_load_song(folder);
   bass_score_analyze();
+  guitar_score_analyze();
 }
 
 static gboolean on_startup_restore(gpointer data) {
@@ -36,12 +39,10 @@ static gboolean on_startup_restore(gpointer data) {
   chord_grid_load_song(restored);
   lyrics_load_song(restored);
   bass_score_analyze();
+  guitar_score_analyze();
 
-  // Controllo silenzioso aggiornamenti dell'app all'avvio
   updater_check_app_async(true);
 
-  // Se non c'è ancora alcun modello AI scaricato in onnx_out/, apri subito la
-  // finestra di download
   if (!models_ui_has_core_models()) {
     models_ui_show();
   }
@@ -49,6 +50,8 @@ static gboolean on_startup_restore(gpointer data) {
 }
 
 static void on_set_lib_dir(GtkMenuItem *m, gpointer d) {
+  (void)m;
+  (void)d;
   GtkWidget *fc = gtk_file_chooser_dialog_new(
       "Scegli cartella Libreria Stem", GTK_WINDOW(main_win),
       GTK_FILE_CHOOSER_ACTION_SELECT_FOLDER, "_Annulla", GTK_RESPONSE_CANCEL,
@@ -69,26 +72,65 @@ static void on_set_lib_dir(GtkMenuItem *m, gpointer d) {
   gtk_widget_destroy(fc);
 }
 
-static void on_open_split(GtkMenuItem *m, gpointer d) { dialogs_show_split(); }
-static void on_open_lib(GtkMenuItem *m, gpointer d) { dialogs_show_library(); }
-static void on_open_chords(GtkMenuItem *m, gpointer d) { chord_grid_show(); }
-static void on_open_lyrics(GtkMenuItem *m, gpointer d) { lyrics_show(); }
-static void on_open_bass(GtkMenuItem *m, gpointer d) { bass_score_show(); }
-static void on_open_models(GtkMenuItem *m, gpointer d) { models_ui_show(); }
+static void on_open_split(GtkMenuItem *m, gpointer d) {
+  (void)m;
+  (void)d;
+  dialogs_show_split();
+}
+static void on_open_lib(GtkMenuItem *m, gpointer d) {
+  (void)m;
+  (void)d;
+  dialogs_show_library();
+}
+static void on_open_chords(GtkMenuItem *m, gpointer d) {
+  (void)m;
+  (void)d;
+  chord_grid_show();
+}
+static void on_open_lyrics(GtkMenuItem *m, gpointer d) {
+  (void)m;
+  (void)d;
+  lyrics_show();
+}
+static void on_open_bass(GtkMenuItem *m, gpointer d) {
+  (void)m;
+  (void)d;
+  bass_score_show();
+}
+static void on_open_guitar(GtkMenuItem *m, gpointer d) {
+  (void)m;
+  (void)d;
+  guitar_score_show();
+}
+static void on_open_models(GtkMenuItem *m, gpointer d) {
+  (void)m;
+  (void)d;
+  models_ui_show();
+}
 static void on_check_updates(GtkMenuItem *m, gpointer d) {
+  (void)m;
+  (void)d;
   updater_check_app_async(false);
 }
 static void on_zoom_menu(GtkMenuItem *m, gpointer op) {
+  (void)m;
   mixer_set_zoom((int)(intptr_t)op);
 }
 static void on_menu_quit(GtkMenuItem *m, gpointer d) {
+  (void)m;
+  (void)d;
   gtk_window_close(GTK_WINDOW(main_win));
 }
 static gboolean on_del_ev(GtkWidget *w, GdkEvent *e, gpointer d) {
+  (void)w;
+  (void)e;
+  (void)d;
   state_save(GTK_WINDOW(main_win), dialogs_get_active_folder());
   return FALSE;
 }
 static void on_quit(GtkWidget *w, gpointer d) {
+  (void)w;
+  (void)d;
   dialogs_cleanup();
   gtk_main_quit();
 }
@@ -130,6 +172,8 @@ int main(int argc, char **argv) {
       gtk_menu_item_new_with_label("Griglia Accordi & Lyrics...");
   GtkWidget *mi_bass =
       gtk_menu_item_new_with_label("Spartito Basso (Chiave di Fa)...");
+  GtkWidget *mi_guitar =
+      gtk_menu_item_new_with_label("Accordi & Tab Chitarra (AI)...");
   GtkWidget *mi_lyrics = gtk_menu_item_new_with_label("Editor Testo Brano...");
   GtkWidget *sep2 = gtk_separator_menu_item_new();
   GtkWidget *mi_models =
@@ -148,6 +192,7 @@ int main(int argc, char **argv) {
   g_signal_connect(mi_dir, "activate", G_CALLBACK(on_set_lib_dir), NULL);
   g_signal_connect(mi_chords, "activate", G_CALLBACK(on_open_chords), NULL);
   g_signal_connect(mi_bass, "activate", G_CALLBACK(on_open_bass), NULL);
+  g_signal_connect(mi_guitar, "activate", G_CALLBACK(on_open_guitar), NULL);
   g_signal_connect(mi_lyrics, "activate", G_CALLBACK(on_open_lyrics), NULL);
   g_signal_connect(mi_models, "activate", G_CALLBACK(on_open_models), NULL);
   g_signal_connect(mi_upd, "activate", G_CALLBACK(on_check_updates), NULL);
@@ -165,6 +210,7 @@ int main(int argc, char **argv) {
   gtk_menu_shell_append(GTK_MENU_SHELL(menu), sep1);
   gtk_menu_shell_append(GTK_MENU_SHELL(menu), mi_chords);
   gtk_menu_shell_append(GTK_MENU_SHELL(menu), mi_bass);
+  gtk_menu_shell_append(GTK_MENU_SHELL(menu), mi_guitar);
   gtk_menu_shell_append(GTK_MENU_SHELL(menu), mi_lyrics);
   gtk_menu_shell_append(GTK_MENU_SHELL(menu), sep2);
   gtk_menu_shell_append(GTK_MENU_SHELL(menu), mi_models);
@@ -185,6 +231,7 @@ int main(int argc, char **argv) {
   dialogs_init(GTK_WINDOW(main_win), GTK_LABEL(status_lbl), on_song_loaded);
   chord_grid_init(GTK_WINDOW(main_win));
   bass_score_init(GTK_WINDOW(main_win));
+  guitar_score_init(GTK_WINDOW(main_win));
   lyrics_init(GTK_WINDOW(main_win));
   models_ui_init(GTK_WINDOW(main_win));
   updater_init(GTK_WINDOW(main_win), GTK_LABEL(status_lbl));
