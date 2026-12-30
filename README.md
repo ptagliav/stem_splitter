@@ -1,42 +1,35 @@
 # stem-split
 
-**stem-split** is a lightweight, cross-platform C/C++ audio source separation engine and practice DAW built around **ONNX Runtime** and **GTK+ 3**. Designed to run efficiently on desktop systems as well as ARM single-board computers (such as the Raspberry Pi 5), it separates audio tracks into isolated stems and provides real-time playback, pitch/tempo shifting, AI beat tracking, chord detection, synced lyrics, and neural bass sheet music transcription.
+A cross-platform audio separation engine and practice workstation written in C/C++, powered by **ONNX Runtime** and **GTK+ 3**, optimized for both desktop PCs and ARM boards like Raspberry Pi.
 
-![stem-split GUI Screenshot](screenshot.png)
+![stem-split GUI](screenshot.png)
 
----
+## Key Features
 
-## Features
+* **AI Stem Separation (4 or 6 Tracks):** Isolates drums, bass, vocals, other, guitar, and piano using Demucs ONNX models.
+* **AI Sheet Music & Tablature for 5 Instruments:** Real-time notation and synced playback for **Drums**, **Bass**, **Vocals** (with LRC karaoke text), **Guitar** (Lead & Rhythm), and **Piano** (Grand Staff), with **PDF** (4 bars per system) and **MusicXML** export.
+* **Interactive Multitrack Mixer:** Per-track volume, mute, solo, quick score shortcut (`♫`), **1x–8x mouse-wheel zoom**, horizontal panning, and **A–B loop markers** (`IN`/`OUT`).
+* **Tempo, Pitch & AI Metronome:** Independent time-stretching and pitch-shifting via **SoundTouch**, beat-aligned chord grid, and synced click track.
+* **Multilingual UI & Hover Tooltips:** Available in **English, Italian, French, and Spanish** with descriptive tooltips on every control.
+* **Built-in Model Manager & Updater:** One-click ONNX model downloads and automatic update checks via [GitHub Releases](https://github.com "stem_splitter releases").
 
-* **Built-in AI Model Manager & App Updater:**
-  * Automatically detects missing AI models on startup and lets you download or update individual models (or the full recommended bundle) with one click from **☰ Menu ▾ → Gestione & Download Modelli AI...**
-  * Checks GitHub Releases for newer versions of **stem-split** automatically at launch or on demand.
-* **CLI Separation Engine (`stem_splitter`):**
-  * Separates audio files into **4 stems** (`drums`, `bass`, `other`, `vocals`) or **6 stems** (`+ guitar`, `piano`) using Hybrid Transformer Demucs ONNX models.
-  * Automatically extracts beat and downbeat timestamps (`beats.txt`) using **Beat This!** ONNX models.
-  * Supports `--beats-only` mode to quickly generate `beats.txt` for existing stem folders without re-running separation.
-  * Memory-optimized ONNX Runtime configuration suitable for low-RAM ARM devices.
-* **Desktop Practice DAW (`gui_splitter`):**
-  * Multitrack mixer with per-stem volume, mute, solo, and waveform visualization (dynamically adapts to 4 or 6 stems).
-  * Real-time time-stretching and pitch-shifting powered by **SoundTouch**.
-  * Sample-accurate metronome synchronized with AI-detected beats and downbeats.
-  * Automatic key detection, beat-aligned chord grid, and LRC synced lyrics viewer.
-  * Neural bass transcription powered by **Basic Pitch** (`basic_pitch.onnx`) with real-time score/tab rendering and **PDF** / **MusicXML** export.
+## Installation & Build
 
----
-
-## Download & Quick Start
-
-Pre-built packages and binaries for **Linux**, **Raspberry Pi**, **Windows**, and **macOS** are available on the [Releases](https://github.com/ptagliav/stem_splitter/releases) page:
-
-* **Linux / Raspberry Pi (`.deb`):** Download `stem-splitter-linux-amd64.deb` or `stem-splitter-raspberry-pi-arm64.deb` and run:
+* **Pre-built Binaries:** Download ready-to-use packages for Linux (`.deb`), Raspberry Pi ARM64, Windows (`.zip`), and macOS from [GitHub Releases](https://github.com/ptagliav/stem_splitter/releases).
+* **Build from Source (Debian / Ubuntu / Raspberry Pi OS):**
   ```bash
-  sudo apt install ./stem-splitter-*.deb
+  sudo apt install build-essential pkg-config ffmpeg curl libsndfile1-dev libsoundtouch-dev libgtk-3-dev
+  make && make install
   ```
-* **Windows:** Download `stem-splitter-windows-x86_64.zip` (standalone bundle including GTK3, ONNX Runtime, and FFmpeg), extract it, and double-click `gui_splitter.exe`.
-* **macOS:** Download `stem-splitter-macos.tar.gz`, extract it, and run `./gui_splitter` (requires `gtk+3`, `libsndfile`, `sound-touch`, `onnxruntime`, and `ffmpeg` via Homebrew).
 
----
+## Quick Usage
+
+* **Graphical Interface:** Launch `gui_splitter`, download the recommended ONNX models from the menu, and load or split a track.
+* **Command Line:**
+  ```bash
+  stem_splitter <model.onnx> <input_audio> <output_folder>
+  stem_splitter --beats-only onnx_out/htdemucs.onnx ./stems_folder
+  ```
 
 ## Building from Source
 
@@ -86,47 +79,47 @@ If you prefer downloading models manually into `onnx_out/`, create the directory
 * **Windows (PowerShell — use `curl.exe` instead of `curl`):**
   ```powershell
   mkdir onnx_out -Force; cd onnx_out
-  \$HF = "https://huggingface.co"
+  $HF = "https://huggingface.co"
   ```
 
 1. **4-Stem Models** (`drums.wav`, `bass.wav`, `other.wav`, `vocals.wav`):
    * `htdemucs_fp16weights.onnx` (~166 MB, recommended on Raspberry Pi 5):
      ```bash
-     curl -L -o htdemucs_fp16weights.onnx "\$HF/StemSplitio/htdemucs-onnx/resolve/main/htdemucs_fp16weights.onnx"
+     curl -L -o htdemucs_fp16weights.onnx "$HF/StemSplitio/htdemucs-onnx/resolve/main/htdemucs_fp16weights.onnx"
      ```
    * `htdemucs.onnx` (~316 MB, standard FP32):
      ```bash
-     curl -L -o htdemucs.onnx "\$HF/StemSplitio/htdemucs-onnx/resolve/main/htdemucs.onnx"
+     curl -L -o htdemucs.onnx "$HF/StemSplitio/htdemucs-onnx/resolve/main/htdemucs.onnx"
      ```
    * `htdemucs_ft.onnx` (~811 MB, fine-tuned):
      ```bash
-     curl -L -o htdemucs_ft.onnx "\$HF/smank/htdemucs-onnx/resolve/main/htdemucs_ft.onnx"
+     curl -L -o htdemucs_ft.onnx "$HF/smank/htdemucs-onnx/resolve/main/htdemucs_ft.onnx"
      ```
 
 2. **6-Stem Models** (`drums.wav`, `bass.wav`, `other.wav`, `vocals.wav`, `guitar.wav`, `piano.wav`):
    * `htdemucs_6s_fp16weights.onnx` (~136 MB, recommended FP16):
      ```bash
-     curl -L -o htdemucs_6s_fp16weights.onnx "\$HF/StemSplitio/htdemucs-6s-onnx/resolve/main/htdemucs_6s_fp16weights.onnx"
+     curl -L -o htdemucs_6s_fp16weights.onnx "$HF/StemSplitio/htdemucs-6s-onnx/resolve/main/htdemucs_6s_fp16weights.onnx"
      ```
    * `htdemucs_6s.onnx` (~258 MB, standard FP32):
      ```bash
-     curl -L -o htdemucs_6s.onnx "\$HF/StemSplitio/htdemucs-6s-onnx/resolve/main/htdemucs_6s.onnx"
+     curl -L -o htdemucs_6s.onnx "$HF/StemSplitio/htdemucs-6s-onnx/resolve/main/htdemucs_6s.onnx"
      ```
 
 3. **Beat & Downbeat Tracking (AI Metronome):**
    * `logmel.onnx` (~4.4 MB):
      ```bash
-     curl -L -o logmel.onnx "\$HF/nilsbc/beat-this-onnx/resolve/main/logmel.onnx"
+     curl -L -o logmel.onnx "$HF/nilsbc/beat-this-onnx/resolve/main/logmel.onnx"
      ```
    * `beat_this_small0.onnx` (~10.5 MB):
      ```bash
-     curl -L -o beat_this_small0.onnx "\$HF/nilsbc/beat-this-onnx/resolve/main/beat_this_small0.onnx"
+     curl -L -o beat_this_small0.onnx "$HF/nilsbc/beat-this-onnx/resolve/main/beat_this_small0.onnx"
      ```
 
-4. **Bass Transcription (Basic Pitch):**
+4. **Multi-Instrument Transcription (Basic Pitch):**
    * `basic_pitch.onnx` (~230 KB):
      ```bash
-     curl -L -o basic_pitch.onnx "\$HF/ossia-music/basic-pitch-onnx/resolve/main/nmp.onnx"
+     curl -L -o basic_pitch.onnx "$HF/ossia-music/basic-pitch-onnx/resolve/main/nmp.onnx"
      ```
 
 ---
@@ -137,7 +130,7 @@ If you prefer downloading models manually into `onnx_out/`, create the directory
 ```bash
 gui_splitter
 ```
-Use **☰ Menu ▾** to manage AI models, check for app updates, separate a new song (4 or 6 stems), load songs from your library, view synced chords/lyrics, or export bass transcriptions to **PDF** and **MusicXML**.
+Use **☰ Menu ▾** to manage AI models, check for app updates, separate a new song (4 or 6 stems), load songs from your library, view synced chords/lyrics, or export instrument scores & tabs to **PDF** and **MusicXML**.
 
 ### Command Line Interface (`stem_splitter`)
 Separate an audio file into stems and generate `beats.txt`:
