@@ -11,7 +11,7 @@ A cross-platform audio separation engine and practice workstation written in C/C
 * **Interactive Multitrack Mixer:** Per-track volume, mute, solo, quick score shortcut (`♫`), **1x–8x mouse-wheel zoom**, horizontal panning, and **A–B loop markers** (`IN`/`OUT`).
 * **Tempo, Pitch & AI Metronome:** Independent time-stretching and pitch-shifting via **SoundTouch**, beat-aligned chord grid, and synced click track.
 * **Multilingual UI & Hover Tooltips:** Available in **English, Italian, French, and Spanish** with descriptive tooltips on every control.
-* **Built-in Model Manager & Updater:** One-click ONNX model downloads and automatic update checks via [GitHub Releases]( https://github.com/ptagliav/stem_splitter/releases"stem_splitter releases").
+* **Built-in Model Manager & Updater:** One-click ONNX model downloads and automatic update checks via [GitHub Releases](https://github.com/ptagliav/stem_splitter/releases).
 
 ## Installation & Build
 
