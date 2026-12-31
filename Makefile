@@ -27,8 +27,8 @@ ST_LIBS    = $(shell pkg-config --libs soundtouch 2>/dev/null || echo "-lSoundTo
 
 ifeq ($(OS),Windows_NT)
     EXT = .exe
-    CLI_LDFLAGS = $(GTK_LIBS) -lsndfile -mwindows -lm
-    GUI_LDFLAGS = -mwindows -lsndfile $(ST_LIBS) -lm
+    CLI_LDFLAGS = $(GTK_LIBS) -lsndfile -lws2_32 -mwindows -lm
+    GUI_LDFLAGS = -mwindows -lsndfile $(ST_LIBS) -lws2_32 -lm
     ORT_INC = -I/ucrt64/include/onnxruntime -I./ort/include
     ORT_LIB = -L/ucrt64/lib -L./ort/lib -lonnxruntime
 else ifeq ($(UNAME_S),Darwin)
@@ -56,14 +56,15 @@ C_SRCS = gui.c i18n.c dialogs_ui.c split_dlg.c deck_ui.c pitch_ui.c chord_grid_u
          vocal_score.c vocal_draw.c vocal_pdf.c vocal_mxml.c \
          drum_score.c drum_draw.c drum_pdf.c drum_mxml.c \
          score_ui.c mixer_ui.c player.c stem_store.c metro_gen.c library.c \
-         analyzer_bpm.c analyzer_key.c state.c exporter.c models_ui.c updater.c proc_silent.c
+         analyzer_bpm.c analyzer_key.c state.c exporter.c models_ui.c updater.c \
+         proc_silent.c net_server.c
 
 C_OBJS = $(C_SRCS:.c=.o)
 
 all: $(CLI_BIN) $(GUI_BIN)
 
-$(CLI_BIN): main.c proc_silent.c
-	$(CC) $(CFLAGS) $(GTK_CFLAGS) $(ORT_INC) main.c proc_silent.c -o $(CLI_BIN) $(CLI_LDFLAGS) $(ORT_LIB)
+$(CLI_BIN): main.c proc_silent.c net_server.c
+	$(CC) $(CFLAGS) $(GTK_CFLAGS) $(ORT_INC) main.c proc_silent.c net_server.c -o $(CLI_BIN) $(CLI_LDFLAGS) $(ORT_LIB)
 
 %.o: %.c
 	$(CC) $(CFLAGS) $(GTK_CFLAGS) $(ORT_INC) -c $< -o $@
@@ -92,4 +93,3 @@ clean:
 	rm -f stem_splitter gui_splitter stem_splitter.exe gui_splitter.exe *.o
 
 .PHONY: all install uninstall clean
-

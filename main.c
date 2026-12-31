@@ -1,4 +1,7 @@
 #include "proc_silent.h"
+#ifndef __ANDROID__
+#include "net_server.h"
+#endif
 #include <math.h>
 #include <onnxruntime_c_api.h>
 #include <sndfile.h>
@@ -423,6 +426,11 @@ int main(int argc, char **argv) {
     tmp_dir = ".";
 #else
   const char *tmp_dir = "/tmp";
+#endif
+#ifndef __ANDROID__
+  if (argc >= 2 && strcmp(argv[1], "--server") == 0) {
+    return net_server_run_blocking(argc >= 3 ? atoi(argv[2]) : 8765);
+  }
 #endif
   if (argc >= 4 && strcmp(argv[1], "--beats-only") == 0) {
     return run_beats_only(argv[2], argv[3], tmp_dir);
