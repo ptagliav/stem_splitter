@@ -38,3 +38,8 @@ jobs:
         with:
           name: stem-split-android-debug
           path: android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Print CMake Error Log on Failure
+        if: failure()
+        run: |
+          find android/app/.cxx -name "cmake_server_log.txt" -o -name "build_output.txt" -o -name "CMakeError.log" | xargs tail -n 60 || true
