@@ -105,7 +105,7 @@ fun MainScreen(statusText: String) {
         ScoreSheetDialog(
             stemIndex = st.index,
             stemName = st.name,
-            accentColor = getStemBorderColor(st.index),
+            accentColor = Color(0xFF58A6FF),
             isPlaying = isPlaying,
             onTogglePlay = {
                 if (isPlaying) NativePlayer.pause() else NativePlayer.play()
