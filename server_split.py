@@ -25,7 +25,7 @@ def find_model(prefer_6s=False):
         "htdemucs_fp16weights.onnx", "htdemucs.onnx", "htdemucs_ft.onnx",
         "htdemucs_6s_fp16weights.onnx", "htdemucs_6s.onnx"
     ]
-    search_dirs = [BASE_DIR, os.path.join(BASE_DIR, "models"), os.path.expanduser("~/.local/share/stem_splitter")]
+    search_dirs = [os.path.join(BASE_DIR, "onnx_out"), BASE_DIR, os.path.join(BASE_DIR, "models"), os.path.expanduser("~/.local/share/stem_splitter")]
     for d in search_dirs:
         for c in candidates:
             p = os.path.join(d, c)
@@ -45,6 +45,7 @@ def run_split_job(in_path, prefer_6s):
         if not os.path.isfile(BIN_PATH):
             raise RuntimeError("Binario ./stem_splitter non trovato! Esegui 'make' prima.")
 
+        print(f"[JOB] Avvio separazione con modello: {os.path.basename(model_path)}")
         with lock:
             state.update({"status": "running", "done": 0, "total": 1, "error": "", "zip_path": ""})
 
@@ -60,6 +61,7 @@ def run_split_job(in_path, prefer_6s):
                     with lock:
                         state["done"] = int(parts[1])
                         state["total"] = max(1, int(parts[2]))
+                    print(f"[JOB] Progresso: {parts[1]}/{parts[2]}")
         proc.wait()
         if proc.returncode != 0:
             raise RuntimeError(f"stem_splitter terminato con codice {proc.returncode}")
@@ -69,9 +71,11 @@ def run_split_job(in_path, prefer_6s):
             for fn in os.listdir(out_dir):
                 zf.write(os.path.join(out_dir, fn), arcname=fn)
 
+        print(f"[JOB] Completato! ZIP pronto ({os.path.getsize(zip_path) // 1024} KB)")
         with lock:
             state.update({"status": "done", "zip_path": zip_path})
     except Exception as e:
+        print(f"[ERRORE] {e}")
         with lock:
             state.update({"status": "error", "error": str(e)})
     finally:
@@ -79,6 +83,10 @@ def run_split_job(in_path, prefer_6s):
             os.remove(in_path)
 
 class SplitHandler(http.server.BaseHTTPRequestHandler):
+    def log_message(self, fmt, *args):
+        if "/status" not in (args[0] if args else ""):
+            super().log_message(fmt, *args)
+
     def do_GET(self):
         parsed = urllib.parse.urlparse(self.path)
         if parsed.path == "/ping":
@@ -111,16 +119,40 @@ class SplitHandler(http.server.BaseHTTPRequestHandler):
         if parsed.path == "/split":
             qs = urllib.parse.parse_qs(parsed.query)
             prefer_6s = qs.get("stems", ["4"])[0] == "6"
-            length = int(self.headers.get("Content-Length", 0))
             fd, tmp_in = tempfile.mkstemp(suffix=".audio")
+            total_rx = 0
+
             with os.fdopen(fd, "wb") as f:
-                rem = length
-                while rem > 0:
-                    chunk = self.rfile.read(min(65536, rem))
-                    if not chunk:
-                        break
-                    f.write(chunk)
-                    rem -= len(chunk)
+                te = self.headers.get("Transfer-Encoding", "").lower()
+                if "chunked" in te:
+                    while True:
+                        line = self.rfile.readline().strip()
+                        if not line:
+                            continue
+                        chunk_size = int(line.split(b";")[0], 16)
+                        if chunk_size == 0:
+                            self.rfile.readline()
+                            break
+                        rem = chunk_size
+                        while rem > 0:
+                            data = self.rfile.read(min(65536, rem))
+                            if not data:
+                                break
+                            f.write(data)
+                            rem -= len(data)
+                            total_rx += len(data)
+                        self.rfile.readline()
+                else:
+                    rem = int(self.headers.get("Content-Length", 0))
+                    while rem > 0:
+                        data = self.rfile.read(min(65536, rem))
+                        if not data:
+                            break
+                        f.write(data)
+                        rem -= len(data)
+                        total_rx += len(data)
+
+            print(f"[RX] Ricevuti {total_rx // 1024} KB dal tablet")
             threading.Thread(target=run_split_job, args=(tmp_in, prefer_6s), daemon=True).start()
             self.send_response(200)
             self.end_headers()
@@ -131,5 +163,4 @@ class ThreadingHTTPServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
 
 if __name__ == "__main__":
     print(f"=== StemSplit Server attivo sulla porta {PORT} ===")
-    print("Assicurati che ./stem_splitter sia compilato ('make') e i modelli .onnx siano presenti.")
     ThreadingHTTPServer(("0.0.0.0", PORT), SplitHandler).serve_forever()
