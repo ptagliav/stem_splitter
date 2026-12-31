@@ -49,31 +49,6 @@ fun MainScreen(statusText: String) {
     var scoreStem by remember { mutableStateOf<StemState?>(null) }
     var showLyrics by remember { mutableStateOf(false) }
 
-    fun refreshAllWaveforms() {
-        val map = mutableMapOf<Int, FloatArray>()
-        var maxLen = 0
-        for (st in stems) {
-            val arr = NativePlayer.getWaveBins(st.index)
-            map[st.index] = arr
-            if (arr.size > maxLen) maxLen = arr.size
-        }
-        stemWaves = map
-        if (maxLen > 0) {
-            val mix = FloatArray(maxLen)
-            var peakAll = 0.001f
-            for (i in 0 until maxLen) {
-                var sum = 0f
-                for ((idx, arr) in map) {
-                    if (idx != 6 && i < arr.size) sum += arr[i]
-                }
-                mix[i] = sum
-                if (sum > peakAll) peakAll = sum
-            }
-            for (i in 0 until maxLen) mix[i] = (mix[i] / peakAll).coerceIn(0f, 1f)
-            waveBins = mix
-        }
-    }
-
     // Allinea gli indici (0..5) all'ordine definito nel tuo player.c
     fun buildActiveStems(): List<StemState> {
         val list = mutableListOf(
@@ -103,6 +78,32 @@ fun MainScreen(statusText: String) {
     }
 
     // Selettore cartella Android per caricare una directory con gli stem .wav
+    fun refreshAllWaveforms() {
+        val map = mutableMapOf<Int, FloatArray>()
+        var maxLen = 0
+        for (st in stems) {
+            val arr = NativePlayer.getWaveBins(st.index)
+            map[st.index] = arr
+            if (arr.size > maxLen) maxLen = arr.size
+        }
+        stemWaves = map
+        if (maxLen > 0) {
+            val mix = FloatArray(maxLen)
+            var peakAll = 0.001f
+            for (i in 0 until maxLen) {
+                var sum = 0f
+                for ((idx, arr) in map) {
+                    if (idx != 6 && i < arr.size) sum += arr[i]
+                }
+                mix[i] = sum
+                if (sum > peakAll) peakAll = sum
+            }
+            for (i in 0 until maxLen) mix[i] = (mix[i] / peakAll).coerceIn(0f, 1f)
+            waveBins = mix
+        }
+    }
+
+
     val folderPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree()
     ) { uri: Uri? ->

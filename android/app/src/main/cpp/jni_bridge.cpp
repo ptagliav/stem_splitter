@@ -7,6 +7,7 @@
 #include <cstring>
 extern "C" {
 #include "player.h"
+#include "metro_gen.h"
 #include "library.h"
 }
 
