@@ -23,7 +23,6 @@ jobs:
           unzip -q /tmp/ort.aar -d android/app/third_party/ort
           curl -fL http://$DEB/debian/pool/main/s/soundtouch/soundtouch_2.3.2+ds1.orig.tar.xz -o /tmp/st.tar.xz
           tar -xJf /tmp/st.tar.xz -C android/app/third_party
-          mv android/app/third_party/soundtouch-* android/app/third_party/soundtouch
           curl -fL https://$GH/libsndfile/libsndfile/releases/download/1.2.2/libsndfile-1.2.2.tar.xz -o /tmp/snd.tar.xz
           tar -xJf /tmp/snd.tar.xz -C android/app/third_party
           mv android/app/third_party/libsndfile-1.2.2 android/app/third_party/libsndfile
