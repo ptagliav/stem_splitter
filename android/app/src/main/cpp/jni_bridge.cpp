@@ -12,6 +12,12 @@ extern "C" {
 
 static std::string g_active_folder;
 
+static std::string g_lib_dir = "/storage/emulated/0/Music";
+
+extern "C" const char *library_get_dir(void) {
+    return g_lib_dir.c_str();
+}
+
 extern "C" const char *dialogs_get_active_folder(void) {
     return g_active_folder.empty() ? nullptr : g_active_folder.c_str();
 }
