@@ -6,6 +6,7 @@
 #include "lyrics_ui.h"
 #include "mixer_ui.h"
 #include "models_ui.h"
+#include "net_server.h"
 #include "player.h"
 #include "score_ui.h"
 #include "state.h"
@@ -13,6 +14,23 @@
 #include <gtk/gtk.h>
 
 static GtkWidget *main_win, *status_lbl;
+
+static void on_tablet_srv_toggled(GtkToggleButton *btn, gpointer d) {
+  (void)d;
+  if (gtk_toggle_button_get_active(btn)) {
+    if (net_server_start(8765)) {
+      char ip[64], lbl[96];
+      net_server_get_local_ip(ip, sizeof(ip));
+      snprintf(lbl, sizeof(lbl), "📱 %s:8765", ip);
+      gtk_button_set_label(GTK_BUTTON(btn), lbl);
+    } else {
+      gtk_toggle_button_set_active(btn, FALSE);
+    }
+  } else {
+    net_server_stop();
+    gtk_button_set_label(GTK_BUTTON(btn), "📱 Server Tablet");
+  }
+}
 
 static void on_song_loaded(const char *folder, const char *title,
                            const char *bpm, const char *key) {
@@ -245,7 +263,11 @@ int main(int argc, char **argv) {
   gtk_menu_button_set_popup(GTK_MENU_BUTTON(mbtn), menu);
 
   gtk_box_pack_start(GTK_BOX(top), status_lbl, TRUE, TRUE, 0);
+  GtkWidget *srv_btn = gtk_toggle_button_new_with_label("📱 Server Tablet");
+  gtk_widget_set_tooltip_text(srv_btn, "Abilita server Wi-Fi per separazione AI da tablet Android");
+  g_signal_connect(srv_btn, "toggled", G_CALLBACK(on_tablet_srv_toggled), NULL);
   gtk_box_pack_end(GTK_BOX(top), mbtn, FALSE, FALSE, 0);
+  gtk_box_pack_end(GTK_BOX(top), srv_btn, FALSE, FALSE, 4);
   gtk_box_pack_start(GTK_BOX(vbox), top, FALSE, FALSE, 0);
 
   dialogs_init(GTK_WINDOW(main_win), GTK_LABEL(status_lbl), on_song_loaded);

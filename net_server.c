@@ -460,9 +460,25 @@ static DWORD WINAPI srv_bg_win(LPVOID p) { server_accept_loop((int)(intptr_t)p);
 static void *srv_bg_posix(void *p) { server_accept_loop((int)(intptr_t)p); return NULL; }
 #endif
 
+static sock_t g_udp_sock;
+static int g_active_port;
+#ifdef _WIN32
+static DWORD WINAPI udp_bg_win(LPVOID p);
+#else
+static void *udp_bg_posix(void *p);
+#endif
+
 bool net_server_start(int port) {
   if (g_srv_running) return true;
+  g_active_port = port;
   g_srv_running = true;
+#ifdef _WIN32
+  HANDLE hu = CreateThread(NULL, 0, udp_bg_win, NULL, 0, NULL);
+  if (hu) CloseHandle(hu);
+#else
+  pthread_t thu;
+  if (pthread_create(&thu, NULL, udp_bg_posix, NULL) == 0) pthread_detach(thu);
+#endif
 #ifdef _WIN32
   HANDLE h = CreateThread(NULL, 0, srv_bg_win, (LPVOID)(intptr_t)port, 0, NULL);
   if (h) CloseHandle(h);
@@ -475,6 +491,7 @@ bool net_server_start(int port) {
 
 void net_server_stop(void) {
   g_srv_running = false;
+  if (g_udp_sock != INVALID_SOCK) { close_sock(g_udp_sock); g_udp_sock = INVALID_SOCK; }
   if (g_listen_sock != INVALID_SOCK) {
     close_sock(g_listen_sock);
     g_listen_sock = INVALID_SOCK;
@@ -486,7 +503,79 @@ bool net_server_is_running(void) {
 }
 
 int net_server_run_blocking(int port) {
+  g_active_port = port;
   g_srv_running = true;
+#ifdef _WIN32
+  HANDLE hu = CreateThread(NULL, 0, udp_bg_win, NULL, 0, NULL);
+  if (hu) CloseHandle(hu);
+#else
+  pthread_t thu;
+  if (pthread_create(&thu, NULL, udp_bg_posix, NULL) == 0) pthread_detach(thu);
+#endif
   server_accept_loop(port);
   return 0;
 }
+
+static sock_t g_udp_sock = INVALID_SOCK;
+static int g_active_port = 8765;
+
+void net_server_get_local_ip(char *buf, size_t max_len) {
+  snprintf(buf, max_len, "127.0.0.1");
+#ifdef _WIN32
+  WSADATA wsa;
+  WSAStartup(MAKEWORD(2, 2), &wsa);
+#endif
+  sock_t s = socket(AF_INET, SOCK_DGRAM, 0);
+  if (s == INVALID_SOCK) return;
+  struct sockaddr_in dst;
+  memset(&dst, 0, sizeof(dst));
+  dst.sin_family = AF_INET;
+  dst.sin_port = htons(53);
+  inet_pton(AF_INET, "8.8.8.8", &dst.sin_addr);
+  if (connect(s, (struct sockaddr *)&dst, sizeof(dst)) == 0) {
+    struct sockaddr_in local;
+    socklen_t len = sizeof(local);
+    if (getsockname(s, (struct sockaddr *)&local, &len) == 0) {
+      inet_ntop(AF_INET, &local.sin_addr, buf, (socklen_t)max_len);
+    }
+  }
+  close_sock(s);
+}
+
+static void udp_discovery_loop(void) {
+  g_udp_sock = socket(AF_INET, SOCK_DGRAM, 0);
+  if (g_udp_sock == INVALID_SOCK) return;
+  int opt = 1;
+  setsockopt(g_udp_sock, SOL_SOCKET, SO_REUSEADDR, (const char *)&opt, sizeof(opt));
+
+  struct sockaddr_in addr;
+  memset(&addr, 0, sizeof(addr));
+  addr.sin_family = AF_INET;
+  addr.sin_addr.s_addr = htonl(INADDR_ANY);
+  addr.sin_port = htons(8766);
+
+  if (bind(g_udp_sock, (struct sockaddr *)&addr, sizeof(addr)) < 0) {
+    close_sock(g_udp_sock);
+    g_udp_sock = INVALID_SOCK;
+    return;
+  }
+
+  char msg[128], reply[64];
+  while (g_srv_running) {
+    struct sockaddr_in sender;
+    socklen_t slen = sizeof(sender);
+    int n = (int)recvfrom(g_udp_sock, msg, sizeof(msg) - 1, 0, (struct sockaddr *)&sender, &slen);
+    if (n <= 0) break;
+    msg[n] = '\0';
+    if (strncmp(msg, "STEMSPLIT_DISCOVER", 18) == 0) {
+      snprintf(reply, sizeof(reply), "STEMSPLIT_HERE:%d", g_active_port);
+      sendto(g_udp_sock, reply, (int)strlen(reply), 0, (struct sockaddr *)&sender, slen);
+    }
+  }
+}
+
+#ifdef _WIN32
+static DWORD WINAPI udp_bg_win(LPVOID p) { (void)p; udp_discovery_loop(); return 0; }
+#else
+static void *udp_bg_posix(void *p) { (void)p; udp_discovery_loop(); return NULL; }
+#endif

@@ -28,6 +28,9 @@ import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
+import java.net.DatagramPacket
+import java.net.DatagramSocket
+import java.net.InetAddress
 import java.net.URL
 import java.util.zip.ZipInputStream
 
@@ -224,13 +227,55 @@ fun AiSplitDialog(
                 }
 
                 if (useRemoteServer) {
-                    OutlinedTextField(
-                        value = serverHost,
-                        onValueChange = { if (!isBusy) serverHost = it },
-                        label = { Text("IP:Porta Server (es. 192.168.1.50:8765)", fontSize = 11.sp) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = serverHost,
+                            onValueChange = { if (!isBusy) serverHost = it },
+                            label = { Text("IP:Porta Server", fontSize = 11.sp) },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Surface(
+                            onClick = {
+                                if (!isBusy) {
+                                    statusMsg = "Ricerca PC / Raspberry Pi sulla rete..."
+                                    scope.launch(Dispatchers.IO) {
+                                        try {
+                                            val sock = DatagramSocket()
+                                            sock.broadcast = true
+                                            sock.soTimeout = 1500
+                                            val data = "STEMSPLIT_DISCOVER".toByteArray()
+                                            val pkt = DatagramPacket(data, data.size, InetAddress.getByName("255.255.255.255"), 8766)
+                                            sock.send(pkt)
+                                            val buf = ByteArray(128)
+                                            val resp = DatagramPacket(buf, buf.size)
+                                            sock.receive(resp)
+                                            val text = String(resp.data, 0, resp.length)
+                                            val port = text.substringAfter(":", "8765")
+                                            val foundHost = "${resp.address.hostAddress}:$port"
+                                            sock.close()
+                                            withContext(Dispatchers.Main) {
+                                                serverHost = foundHost
+                                                prefs.edit().putString("server_host", foundHost).apply()
+                                                statusMsg = "Server trovato: $foundHost"
+                                            }
+                                        } catch (e: Exception) {
+                                            withContext(Dispatchers.Main) {
+                                                statusMsg = "Nessun server trovato. Attiva Server Tablet sul PC!"
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                            shape = RoundedCornerShape(8.dp),
+                            color = Color(0xFF1F6FEB),
+                            modifier = Modifier.height(52.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp)) {
+                                Text("CERCA", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(4, 6).forEach { cnt ->
                             Surface(
