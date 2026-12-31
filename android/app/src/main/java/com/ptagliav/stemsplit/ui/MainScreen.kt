@@ -50,10 +50,10 @@ fun MainScreen(statusText: String) {
         mutableStateListOf(
             StemState(index = 0, name = "Drums"),
             StemState(index = 1, name = "Bass"),
-            StemState(index = 2, name = "Vocals"),
+            StemState(index = 3, name = "Vocals"),
             StemState(index = 4, name = "Guitar"),
             StemState(index = 5, name = "Piano"),
-            StemState(index = 3, name = "Other", hasScore = false)
+            StemState(index = 2, name = "Other", hasScore = false)
         )
     }
 
@@ -69,10 +69,19 @@ fun MainScreen(statusText: String) {
 
             val ok = NativePlayer.loadDir(fullPath)
             if (ok) {
-                loadedFolder = fullPath.substringAfterLast("/")
-                waveBins = NativePlayer.getWaveBins(0) // Picchi waveform
+                val dur = NativePlayer.getDuration().toInt()
+                val mins = dur / 60
+                val secs = dur % 60
+                loadedFolder = "${fullPath.substringAfterLast("/")} (${String.format("%02d:%02d", mins, secs)})"
+                waveBins = NativePlayer.getWaveBins(0)
                 isPlaying = false
                 progress = 0.0
+                stems.forEachIndexed { idx, st ->
+                    stems[idx] = st.copy(enabled = true, solo = false, volume = 0.85f)
+                    NativePlayer.setMute(st.index, false)
+                    NativePlayer.setSolo(st.index, false)
+                    NativePlayer.setGain(st.index, 0.85f)
+                }
             } else {
                 loadedFolder = "Errore caricamento: $fullPath"
             }
