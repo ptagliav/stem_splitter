@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.22.1)
 project("stemsplit")
 
-set(ROOT_DIR "${CMAKE_SOURCE_DIR}/../../../../")
+set(ROOT_DIR "${CMAKE_SOURCE_DIR}/../../../../../")
 set(TP_DIR "${CMAKE_SOURCE_DIR}/../../../third_party")
 
 include_directories(
