@@ -31,6 +31,16 @@ object NativePlayer {
     external fun getDuration(): Double
     external fun getChord(): String
     external fun getWaveBins(stem: Int): FloatArray
-
     external fun separateWav(modelPath: String, wavPath: String, outDir: String, callback: ProgressCallback?): Int
+
+    // Spartiti & Testo Karaoke
+    external fun analyzeScore(stem: Int)
+    external fun isScoreAnalyzing(stem: Int): Boolean
+    external fun getCurrentSixteenth(): Int
+    external fun getScoreData(stem: Int, rhythmMode: Boolean): IntArray
+    external fun getScoreChord(stem: Int, halfBarIdx: Int): String
+    external fun loadLyricsText(): String
+    external fun getLyricLineSec(idx: Int): Double
+    external fun getLyricLineText(idx: Int): String
+    external fun nudgeLyricsOffset(deltaSec: Double)
 }

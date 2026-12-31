@@ -45,6 +45,8 @@ fun MainScreen(statusText: String) {
     var loadedFolder by remember { mutableStateOf(statusText) }
     var waveBins by remember { mutableStateOf(FloatArray(0)) }
     var showAiDialog by remember { mutableStateOf(false) }
+    var scoreStem by remember { mutableStateOf<StemState?>(null) }
+    var showLyrics by remember { mutableStateOf(false) }
 
     // Allinea gli indici (0..5) all'ordine definito nel tuo player.c
     val stems = remember {
@@ -97,6 +99,31 @@ fun MainScreen(statusText: String) {
             if (chord.isNotEmpty()) currentChord = chord
             delay(40L)
         }
+    }
+
+    scoreStem?.let { st ->
+        ScoreSheetDialog(
+            stemIndex = st.index,
+            stemName = st.name,
+            accentColor = getStemBorderColor(st.index),
+            isPlaying = isPlaying,
+            onTogglePlay = {
+                if (isPlaying) NativePlayer.pause() else NativePlayer.play()
+                isPlaying = !isPlaying
+            },
+            onDismiss = { scoreStem = null }
+        )
+    }
+
+    if (showLyrics) {
+        LyricsDialog(
+            isPlaying = isPlaying,
+            onTogglePlay = {
+                if (isPlaying) NativePlayer.pause() else NativePlayer.play()
+                isPlaying = !isPlaying
+            },
+            onDismiss = { showLyrics = false }
+        )
     }
 
     if (showAiDialog) {
@@ -266,10 +293,20 @@ fun MainScreen(statusText: String) {
                 onClick = { showAiDialog = true },
                 color = Color(0xFF1F6FEB),
                 shape = RoundedCornerShape(10.dp),
-                modifier = Modifier.weight(1.1f).height(40.dp)
+                modifier = Modifier.weight(1.0f).height(40.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Text("AI SPLIT", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            Surface(
+                onClick = { showLyrics = true },
+                color = PillDark,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.weight(0.9f).height(40.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text("TESTO", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }

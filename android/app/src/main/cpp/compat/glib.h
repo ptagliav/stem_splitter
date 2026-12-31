@@ -160,3 +160,31 @@ static inline const gchar* const* g_get_language_names(void) {
 }
 
 #endif
+
+#include <pthread.h>
+typedef void* (*GThreadFunc)(void *data);
+typedef gboolean (*GSourceFunc)(gpointer user_data);
+typedef void (*GDestroyNotify)(gpointer data);
+typedef void* GThread;
+#define G_PRIORITY_HIGH_IDLE 100
+#define G_SOURCE_REMOVE FALSE
+
+static inline GThread* g_thread_new(const char *name, GThreadFunc func, gpointer data) {
+    (void)name;
+    pthread_t th;
+    if (pthread_create(&th, NULL, func, data) == 0) {
+        pthread_detach(th);
+    }
+    return NULL;
+}
+
+static inline unsigned int g_idle_add_full(int priority, GSourceFunc function, gpointer data, GDestroyNotify notify) {
+    (void)priority;
+    if (function) function(data);
+    if (notify) notify(data);
+    return 1;
+}
+
+static inline void g_main_context_wakeup(void *ctx) {
+    (void)ctx;
+}

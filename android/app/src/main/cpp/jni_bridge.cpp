@@ -217,3 +217,161 @@ Java_com_ptagliav_stemsplit_NativePlayer_separateWav(
     }
     return res;
 }
+
+extern "C" {
+#include "bass_score.h"
+#include "drum_score.h"
+#include "guitar_score.h"
+#include "piano_score.h"
+#include "vocal_score.h"
+#include "lrc_engine.h"
+#include "metro_gen.h"
+}
+
+// Stem: 0=Drums, 1=Bass, 3=Vocals, 4=Guitar, 5=Piano
+extern "C" JNIEXPORT void JNICALL
+Java_com_ptagliav_stemsplit_NativePlayer_analyzeScore(JNIEnv *, jobject, jint stem) {
+    switch (stem) {
+        case 0: drum_score_analyze(); break;
+        case 1: bass_score_analyze(); break;
+        case 3: vocal_score_analyze(); break;
+        case 4: guitar_score_analyze(); break;
+        case 5: piano_score_analyze(); break;
+    }
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_ptagliav_stemsplit_NativePlayer_isScoreAnalyzing(JNIEnv *, jobject, jint stem) {
+    switch (stem) {
+        case 0: return drum_score_is_analyzing() ? JNI_TRUE : JNI_FALSE;
+        case 1: return bass_score_is_analyzing() ? JNI_TRUE : JNI_FALSE;
+        case 3: return vocal_score_is_analyzing() ? JNI_TRUE : JNI_FALSE;
+        case 4: return guitar_score_is_analyzing() ? JNI_TRUE : JNI_FALSE;
+        case 5: return piano_score_is_analyzing() ? JNI_TRUE : JNI_FALSE;
+        default: return JNI_FALSE;
+    }
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_com_ptagliav_stemsplit_NativePlayer_getCurrentSixteenth(JNIEnv *, jobject) {
+    int n_beats = metro_get_total_beats();
+    size_t tot = player_get_total_frames();
+    if (n_beats <= 0 || tot == 0) return 0;
+    double prog = player_get_progress();
+    size_t cur_frame = (size_t)(prog * (double)tot);
+    for (int b = 0; b < n_beats; b++) {
+        size_t s = metro_get_beat_pos(b);
+        size_t e = (b + 1 < n_beats) ? metro_get_beat_pos(b + 1) : tot;
+        if (cur_frame >= s && cur_frame < e) {
+            size_t len = e - s;
+            int sub = (len > 0) ? (int)(((cur_frame - s) * 4) / len) : 0;
+            if (sub > 3) sub = 3;
+            return b * 4 + sub;
+        }
+    }
+    return 0;
+}
+
+// Restituisce array piatto di Int (stride = 8 valori per ogni sedicesimo):
+// [0]=is_attack(1/0), [1]=duration(1..16), [2]=step1/kick, [3]=sharp1/snare,
+// [4]=tabStr/hihat, [5]=tabFret/lhStep, [6]=tieNext, [7]=midi
+extern "C" JNIEXPORT jintArray JNICALL
+Java_com_ptagliav_stemsplit_NativePlayer_getScoreData(JNIEnv *env, jobject, jint stem, jboolean rhythmMode) {
+    int total = 0;
+    if (stem == 0) total = drum_score_get_total_sixteenths();
+    else if (stem == 1) total = bass_score_get_total_sixteenths();
+    else if (stem == 3) total = vocal_score_get_total_sixteenths();
+    else if (stem == 4) total = guitar_score_get_total_sixteenths();
+    else if (stem == 5) total = piano_score_get_total_sixteenths();
+
+    if (total <= 0) return env->NewIntArray(0);
+    std::vector<jint> buf(total * 8, 0);
+
+    for (int i = 0; i < total; i++) {
+        int base = i * 8;
+        if (stem == 0) {
+            DrumSlot sl = drum_score_get_slot(i);
+            buf[base + 0] = sl.is_attack ? 1 : 0;
+            buf[base + 1] = sl.duration;
+            buf[base + 2] = sl.kick ? 1 : 0;
+            buf[base + 3] = sl.snare ? 1 : 0;
+            buf[base + 4] = sl.hihat ? 1 : 0;
+        } else if (stem == 1) {
+            BassNote bn = bass_score_get_note(i);
+            buf[base + 0] = bn.is_attack ? 1 : 0;
+            buf[base + 1] = bn.duration;
+            buf[base + 2] = bn.staff_step;
+            buf[base + 3] = bn.sharp ? 1 : 0;
+            buf[base + 4] = bn.tab_string;
+            buf[base + 5] = bn.tab_fret;
+            buf[base + 7] = bn.midi;
+        } else if (stem == 3) {
+            VocalSlot vs = vocal_score_get_slot(i);
+            buf[base + 0] = vs.is_attack ? 1 : 0;
+            buf[base + 1] = vs.duration;
+            buf[base + 2] = vs.staff_step;
+            buf[base + 3] = vs.sharp ? 1 : 0;
+            buf[base + 6] = vs.tie_next ? 1 : 0;
+            buf[base + 7] = vs.midi;
+        } else if (stem == 4) {
+            GuitarSlot gs = rhythmMode ? guitar_score_get_rhythm_slot(i) : guitar_score_get_lead_slot(i);
+            buf[base + 0] = gs.is_attack ? 1 : 0;
+            buf[base + 1] = gs.duration;
+            buf[base + 2] = (gs.count > 0) ? gs.staff_step[0] : 0;
+            buf[base + 3] = (gs.count > 0 && gs.sharp[0]) ? 1 : 0;
+            buf[base + 4] = (gs.count > 0) ? gs.tab_string[0] : 0;
+            buf[base + 5] = (gs.count > 0) ? gs.tab_fret[0] : 0;
+            buf[base + 6] = gs.tie_next ? 1 : 0;
+            buf[base + 7] = (gs.count > 0) ? gs.midi[0] : -1;
+        } else if (stem == 5) {
+            PianoSlot ps = rhythmMode ? piano_score_get_rhythm_slot(i) : piano_score_get_lead_slot(i);
+            buf[base + 0] = (ps.rh_is_attack || ps.lh_is_attack) ? 1 : 0;
+            buf[base + 1] = ps.rh_count > 0 ? ps.rh_duration : ps.lh_duration;
+            buf[base + 2] = ps.rh_count > 0 ? ps.rh_step[0] : 0;
+            buf[base + 3] = (ps.rh_count > 0 && ps.rh_sharp[0]) ? 1 : 0;
+            buf[base + 4] = ps.lh_count > 0 ? 1 : 0;
+            buf[base + 5] = ps.lh_count > 0 ? ps.lh_step[0] : 0;
+            buf[base + 6] = ps.rh_tie_next ? 1 : 0;
+            buf[base + 7] = ps.rh_count > 0 ? ps.rh_midi[0] : (ps.lh_count > 0 ? ps.lh_midi[0] : -1);
+        }
+    }
+    jintArray out = env->NewIntArray((jsize)buf.size());
+    env->SetIntArrayRegion(out, 0, (jsize)buf.size(), buf.data());
+    return out;
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_ptagliav_stemsplit_NativePlayer_getScoreChord(JNIEnv *env, jobject, jint stem, jint halfBarIdx) {
+    const char *c = "";
+    if (stem == 4) c = guitar_score_get_bar_chord(halfBarIdx);
+    else if (stem == 5) c = piano_score_get_bar_chord(halfBarIdx);
+    return env->NewStringUTF(c ? c : "");
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_ptagliav_stemsplit_NativePlayer_loadLyricsText(JNIEnv *env, jobject) {
+    if (g_active_folder.empty()) return env->NewStringUTF("");
+    char *txt = nullptr;
+    lrc_engine_load(g_active_folder.c_str(), &txt);
+    jstring res = env->NewStringUTF(txt ? txt : "");
+    if (txt) free(txt);
+    return res;
+}
+
+extern "C" JNIEXPORT jdouble JNICALL
+Java_com_ptagliav_stemsplit_NativePlayer_getLyricLineSec(JNIEnv *, jobject, jint idx) {
+    return lrc_engine_get_line_sec(idx);
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_ptagliav_stemsplit_NativePlayer_getLyricLineText(JNIEnv *env, jobject, jint idx) {
+    const char *t = lrc_engine_get_line_text(idx);
+    return env->NewStringUTF(t ? t : "");
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_ptagliav_stemsplit_NativePlayer_nudgeLyricsOffset(JNIEnv *, jobject, jdouble deltaSec) {
+    if (!g_active_folder.empty()) {
+        lrc_engine_nudge_offset(g_active_folder.c_str(), deltaSec);
+    }
+}
