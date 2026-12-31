@@ -408,7 +408,7 @@ fun MainScreen(statusText: String) {
                         stems[listIdx] = stem.copy(solo = newSolo)
                         NativePlayer.setSolo(stem.index, newSolo)
                     },
-                    onOpenScore = { },
+                    onOpenScore = { scoreStem = stem },
                     onVolumeChange = { newVol ->
                         stems[listIdx] = stem.copy(volume = newVol)
                         NativePlayer.setGain(stem.index, newVol)
