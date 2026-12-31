@@ -1,5 +1,9 @@
 package com.ptagliav.stemsplit
 
+fun interface ProgressCallback {
+    fun onProgress(done: Long, total: Long)
+}
+
 object NativePlayer {
     init {
         System.loadLibrary("stemsplit")
@@ -27,4 +31,6 @@ object NativePlayer {
     external fun getDuration(): Double
     external fun getChord(): String
     external fun getWaveBins(stem: Int): FloatArray
+
+    external fun separateWav(modelPath: String, wavPath: String, outDir: String, callback: ProgressCallback?): Int
 }

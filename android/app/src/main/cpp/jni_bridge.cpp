@@ -171,3 +171,49 @@ Java_com_ptagliav_stemsplit_NativePlayer_getWaveBins(JNIEnv *env, jobject, jint 
 }
 
 }
+
+extern "C" int stem_split_cli_main(int argc, char **argv);
+extern "C" void (*g_android_prog_cb)(long done, long total);
+
+static JavaVM *g_jvm = nullptr;
+static jobject g_cb_obj = nullptr;
+static jmethodID g_cb_mid = nullptr;
+
+static void jni_progress_forwarder(long done, long total) {
+    if (!g_jvm || !g_cb_obj || !g_cb_mid) return;
+    JNIEnv *env = nullptr;
+    if (g_jvm->GetEnv((void**)&env, JNI_VERSION_1_6) == JNI_OK && env) {
+        env->CallVoidMethod(g_cb_obj, g_cb_mid, (jlong)done, (jlong)total);
+    }
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_com_ptagliav_stemsplit_NativePlayer_separateWav(
+        JNIEnv *env, jobject,
+        jstring jModelPath, jstring jWavPath, jstring jOutDir, jobject jCallback) {
+    env->GetJavaVM(&g_jvm);
+    if (jCallback) {
+        g_cb_obj = env->NewGlobalRef(jCallback);
+        jclass cls = env->GetObjectClass(jCallback);
+        g_cb_mid = env->GetMethodID(cls, "onProgress", "(JJ)V");
+        g_android_prog_cb = jni_progress_forwarder;
+    }
+
+    const char *m = env->GetStringUTFChars(jModelPath, nullptr);
+    const char *w = env->GetStringUTFChars(jWavPath, nullptr);
+    const char *o = env->GetStringUTFChars(jOutDir, nullptr);
+
+    char *argv[4] = {(char*)"stem_splitter", (char*)m, (char*)w, (char*)o};
+    int res = stem_split_cli_main(4, argv);
+
+    env->ReleaseStringUTFChars(jModelPath, m);
+    env->ReleaseStringUTFChars(jWavPath, w);
+    env->ReleaseStringUTFChars(jOutDir, o);
+
+    g_android_prog_cb = nullptr;
+    if (g_cb_obj) {
+        env->DeleteGlobalRef(g_cb_obj);
+        g_cb_obj = nullptr;
+    }
+    return res;
+}

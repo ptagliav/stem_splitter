@@ -31,6 +31,7 @@ set(ENABLE_MPEG OFF CACHE BOOL "" FORCE)
 add_subdirectory("${TP_DIR}/libsndfile" "${CMAKE_CURRENT_BINARY_DIR}/libsndfile_build")
 
 set(CORE_SOURCES
+    ${ROOT_DIR}/main.c
     ${ROOT_DIR}/player.c
     ${ROOT_DIR}/stem_store.c
     ${ROOT_DIR}/metro_gen.c

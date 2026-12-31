@@ -7,6 +7,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#ifdef __ANDROID__
+#include <sys/stat.h>
+void (*g_android_prog_cb)(long done, long total) = NULL;
+#endif
 
 #ifdef _WIN32
 #include <direct.h>
@@ -385,7 +389,11 @@ static int run_beats_only(const char *model_arg, const char *song_dir,
   g_ort->ReleaseEnv(env);
   return 0;
 }
+#ifdef __ANDROID__
+int stem_split_cli_main(int argc, char **argv) {
+#else
 int main(int argc, char **argv) {
+#endif
 #ifdef _WIN32
   const char *tmp_dir = getenv("TEMP");
   if (!tmp_dir)
@@ -406,6 +414,11 @@ int main(int argc, char **argv) {
   const char *model_arg = argv[1];
   const char *input_arg = argv[2];
   const char *outdir_arg = argv[3];
+#ifdef __ANDROID__
+  mkdir(outdir_arg, 0755);
+  char tmp_wav[512];
+  snprintf(tmp_wav, sizeof(tmp_wav), "%s", input_arg);
+#else
 #ifdef _WIN32
   mkdir(outdir_arg);
 #else
@@ -424,10 +437,13 @@ int main(int argc, char **argv) {
     fprintf(stderr, "[ERRORE] Decodifica ffmpeg fallita: %s\n", input_arg);
     return 1;
   }
+  #endif
   SF_INFO info = {0};
   SNDFILE *in = sf_open(tmp_wav, SFM_READ, &info);
   if (!in || info.channels != CHANNELS) {
-    unlink(tmp_wav);
+  #ifndef __ANDROID__
+  unlink(tmp_wav);
+#endif
     return 1;
   }
   g_ort = OrtGetApiBase()->GetApi(ORT_API_VERSION);
@@ -515,6 +531,9 @@ int main(int argc, char **argv) {
     }
     g_ort->ReleaseValue(out_t);
     done_chunks++;
+#ifdef __ANDROID__
+    if (g_android_prog_cb) g_android_prog_cb(done_chunks, total_chunks);
+#endif
     printf("PROG %ld %ld\n", done_chunks, total_chunks);
     fflush(stdout);
   }
@@ -527,7 +546,9 @@ int main(int argc, char **argv) {
   g_ort->ReleaseValue(in_t);
   g_ort->ReleaseSession(sess);
   extract_beats_onnx(env, opts, mem, model_arg, tmp_wav, outdir_arg);
+#ifndef __ANDROID__
   unlink(tmp_wav);
+#endif
   g_ort->ReleaseMemoryInfo(mem);
   g_ort->ReleaseSessionOptions(opts);
   g_ort->ReleaseEnv(env);

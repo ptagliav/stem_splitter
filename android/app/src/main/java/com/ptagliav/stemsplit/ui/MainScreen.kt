@@ -44,6 +44,7 @@ fun MainScreen(statusText: String) {
     var currentChord by remember { mutableStateOf("--") }
     var loadedFolder by remember { mutableStateOf(statusText) }
     var waveBins by remember { mutableStateOf(FloatArray(0)) }
+    var showAiDialog by remember { mutableStateOf(false) }
 
     // Allinea gli indici (0..5) all'ordine definito nel tuo player.c
     val stems = remember {
@@ -96,6 +97,22 @@ fun MainScreen(statusText: String) {
             if (chord.isNotEmpty()) currentChord = chord
             delay(40L)
         }
+    }
+
+    if (showAiDialog) {
+        AiSplitDialog(
+            onDismiss = { showAiDialog = false },
+            onSplitCompleted = { outFolder ->
+                showAiDialog = false
+                if (NativePlayer.loadDir(outFolder)) {
+                    val dur = NativePlayer.getDuration().toInt()
+                    loadedFolder = "${outFolder.substringAfterLast("/")} (${String.format("%02d:%02d", dur / 60, dur % 60)})"
+                    waveBins = NativePlayer.getWaveBins(0)
+                    isPlaying = false
+                    progress = 0.0
+                }
+            }
+        )
     }
 
     Column(
@@ -238,10 +255,21 @@ fun MainScreen(statusText: String) {
                 onClick = { folderPicker.launch(null) },
                 color = PillDark,
                 shape = RoundedCornerShape(10.dp),
-                modifier = Modifier.weight(1f).height(40.dp)
+                modifier = Modifier.weight(0.9f).height(40.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Text("APRI", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text("APRI", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+
+            Surface(
+                onClick = { showAiDialog = true },
+                color = Color(0xFF1F6FEB),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.weight(1.1f).height(40.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text("AI SPLIT", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
