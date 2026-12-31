@@ -26,12 +26,22 @@ void (*g_android_prog_cb)(long done, long total) = NULL;
 
 const OrtApi *g_ort = NULL;
 
+#ifdef __ANDROID__
+#include <android/log.h>
+static void check(OrtStatus *st) {
+  if (st) {
+    __android_log_print(ANDROID_LOG_ERROR, "StemSplitONNX", "[ONNX ERROR] %s", g_ort->GetErrorMessage(st));
+    g_ort->ReleaseStatus(st);
+  }
+}
+#else
 static void check(OrtStatus *st) {
   if (st) {
     fprintf(stderr, "[ONNX ERROR] %s\n", g_ort->GetErrorMessage(st));
     exit(1);
   }
 }
+#endif
 
 static bool file_exists(const char *path) {
   FILE *f = fopen(path, "rb");
@@ -375,8 +385,15 @@ static int run_beats_only(const char *model_arg, const char *song_dir,
   check(g_ort->CreateEnv(ORT_LOGGING_LEVEL_WARNING, "BeatThis", &env));
   OrtSessionOptions *opts;
   check(g_ort->CreateSessionOptions(&opts));
+#ifdef __ANDROID__
+  check(g_ort->SetIntraOpNumThreads(opts, 1));
+  check(g_ort->SetInterOpNumThreads(opts, 1));
+  check(g_ort->SetSessionGraphOptimizationLevel(opts, ORT_DISABLE_ALL));
+  check(g_ort->AddSessionConfigEntry(opts, "session.use_device_allocator_for_initializers", "1"));
+#else
   check(g_ort->SetIntraOpNumThreads(opts, 4));
   check(g_ort->SetSessionGraphOptimizationLevel(opts, ORT_ENABLE_BASIC));
+#endif
   check(g_ort->DisableCpuMemArena(opts));
   check(g_ort->DisableMemPattern(opts));
   OrtMemoryInfo *mem;
