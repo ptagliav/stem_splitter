@@ -25,6 +25,7 @@ typedef SOCKET sock_t;
 #include <pthread.h>
 #include <sys/socket.h>
 #include <unistd.h>
+#include <signal.h>
 typedef int sock_t;
 #define INVALID_SOCK (-1)
 #define close_sock close
@@ -523,6 +524,9 @@ static void handle_client(sock_t client) {
 }
 
 static void server_accept_loop(int port) {
+#ifndef _WIN32
+  signal(SIGPIPE, SIG_IGN);
+#endif
 #ifdef _WIN32
   WSADATA wsa;
   WSAStartup(MAKEWORD(2, 2), &wsa);
