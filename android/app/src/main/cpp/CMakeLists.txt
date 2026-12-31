@@ -6,8 +6,26 @@ include(FetchContent)
 set(ROOT_DIR "${CMAKE_SOURCE_DIR}/../../../../")
 include_directories(${ROOT_DIR})
 
-# 1. ONNX Runtime da Gradle (prefab)
-find_package(onnxruntime REQUIRED CONFIG)
+# 1. ONNX Runtime da Gradle (prefab) - ricerca diretta header e .so
+file(GLOB_RECURSE ORT_HEADER_FILES "${CMAKE_FIND_ROOT_PATH}/**/onnxruntime_c_api.h")
+if(ORT_HEADER_FILES)
+    list(GET ORT_HEADER_FILES 0 ORT_FIRST_HEADER)
+    get_filename_component(ORT_INCLUDE_DIR "${ORT_FIRST_HEADER}" DIRECTORY)
+    include_directories("${ORT_INCLUDE_DIR}")
+    message(STATUS "Found ONNX Runtime headers in: ${ORT_INCLUDE_DIR}")
+else()
+    message(FATAL_ERROR "onnxruntime_c_api.h not found in ${CMAKE_FIND_ROOT_PATH}")
+endif()
+
+file(GLOB_RECURSE ORT_LIB_FILES "${CMAKE_FIND_ROOT_PATH}/**/libonnxruntime.so")
+if(ORT_LIB_FILES)
+    list(GET ORT_LIB_FILES 0 ORT_LIB_PATH)
+    add_library(onnxruntime_prebuilt SHARED IMPORTED)
+    set_target_properties(onnxruntime_prebuilt PROPERTIES IMPORTED_LOCATION "${ORT_LIB_PATH}")
+    message(STATUS "Found ONNX Runtime lib at: ${ORT_LIB_PATH}")
+else()
+    message(FATAL_ERROR "libonnxruntime.so not found in ${CMAKE_FIND_ROOT_PATH}")
+endif()
 
 # 2. Download e compilazione automatica di SoundTouch
 FetchContent_Declare(
@@ -74,7 +92,7 @@ add_library(stemsplit SHARED
 )
 
 target_link_libraries(stemsplit
-    onnxruntime::onnxruntime
+    onnxruntime_prebuilt
     SoundTouch
     sndfile
     log
