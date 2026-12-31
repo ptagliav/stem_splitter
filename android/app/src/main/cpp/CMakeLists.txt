@@ -6,10 +6,10 @@ include(FetchContent)
 set(ROOT_DIR "${CMAKE_SOURCE_DIR}/../../../../")
 include_directories(${ROOT_DIR})
 
-# 1. ONNX Runtime Android (AAR ufficiale da Maven Central con header C + libonnxruntime.so)
+# 1. ONNX Runtime Android (AAR ufficiale da Maven Central)
 FetchContent_Declare(
     onnxruntime_aar
-    URL https://repo1.maven.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/1.20.0/onnxruntime-android-1.20.0.aar
+    URL https:https://maven.org
     DOWNLOAD_EXTRACT_TIMESTAMP TRUE
 )
 FetchContent_MakeAvailable(onnxruntime_aar)
