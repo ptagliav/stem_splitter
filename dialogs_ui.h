@@ -2,7 +2,9 @@
 #ifndef DIALOGS_UI_H
 #define DIALOGS_UI_H
 
+#ifndef __ANDROID__
 #include <gtk/gtk.h>
+#endif
 
 typedef void (*SongLoadedCb)(const char *folder, const char *title, const char *bpm, const char *key);
 
@@ -14,6 +16,7 @@ GtkListBox *dialogs_get_list_box(void);
 const char *dialogs_get_active_folder(void);
 void dialogs_set_active_folder(const char *folder);
 
+#endif
 
 
 #else
