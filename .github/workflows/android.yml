@@ -2,13 +2,8 @@ name: Build Android APK
 
 on:
   push:
-    branches: [ main ]
-    paths:
-      - 'android/**'
-      - '*.c'
-      - '*.cpp'
-      - '*.h'
-      - '.github/workflows/android.yml'
+    branches:
+      - main
   workflow_dispatch:
 
 jobs:
@@ -33,13 +28,13 @@ jobs:
         working-directory: android
         run: gradle assembleDebug --info
 
+      - name: Print CMake Error Log on Failure
+        if: failure()
+        run: |
+          find android/app/.cxx -name "cmake_server_log.txt" -o -name "build_output.txt" -o -name "CMakeError.log" | xargs tail -n 60 || true
+
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: stem-split-android-debug
           path: android/app/build/outputs/apk/debug/app-debug.apk
-
-      - name: Print CMake Error Log on Failure
-        if: failure()
-        run: |
-          find android/app/.cxx -name "cmake_server_log.txt" -o -name "build_output.txt" -o -name "CMakeError.log" | xargs tail -n 60 || true
