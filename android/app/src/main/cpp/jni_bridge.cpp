@@ -10,6 +10,12 @@ extern "C" {
 #include "library.h"
 }
 
+static std::string g_active_folder;
+
+extern "C" const char *dialogs_get_active_folder(void) {
+    return g_active_folder.empty() ? nullptr : g_active_folder.c_str();
+}
+
 extern "C" void library_get_meta(const char *folder, SongMeta *meta) {
     if (!meta) return;
     memset(meta, 0, sizeof(SongMeta));
@@ -45,6 +51,7 @@ Java_com_ptagliav_stemsplit_NativePlayer_init(JNIEnv *, jobject) {
 JNIEXPORT jboolean JNICALL
 Java_com_ptagliav_stemsplit_NativePlayer_loadDir(JNIEnv *env, jobject, jstring jDirPath) {
     const char *path = env->GetStringUTFChars(jDirPath, nullptr);
+    if (path) g_active_folder = path;
     bool ok = player_load_dir(path);
     env->ReleaseStringUTFChars(jDirPath, path);
     return ok ? JNI_TRUE : JNI_FALSE;

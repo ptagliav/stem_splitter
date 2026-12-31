@@ -1,10 +1,10 @@
 #include "analyzer.h"
 #ifndef __ANDROID__
 #include "dialogs_ui.h"
+#else
+const char *dialogs_get_active_folder(void);
 #endif
-#ifndef __ANDROID__
 #include "library.h"
-#endif
 #include "metro_gen.h"
 #include "player.h"
 #include "stem_store.h"
