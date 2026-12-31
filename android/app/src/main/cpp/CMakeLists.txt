@@ -6,29 +6,19 @@ include(FetchContent)
 set(ROOT_DIR "${CMAKE_SOURCE_DIR}/../../../../")
 include_directories(${ROOT_DIR})
 
-# 1. ONNX Runtime da Gradle (prefab) - ricerca su tutti i prefix path
-set(ORT_INCLUDE_DIR "")
-set(ORT_LIB_PATH "")
-foreach(PREFIX_DIR ${CMAKE_FIND_ROOT_PATH} ${CMAKE_PREFIX_PATH})
-    file(GLOB_RECURSE FOUND_H "${PREFIX_DIR}/**/onnxruntime_c_api.h")
-    if(FOUND_H AND NOT ORT_INCLUDE_DIR)
-        list(GET FOUND_H 0 FIRST_H)
-        get_filename_component(ORT_INCLUDE_DIR "${FIRST_H}" DIRECTORY)
-    endif()
-    file(GLOB_RECURSE FOUND_SO "${PREFIX_DIR}/**/libonnxruntime.so")
-    if(FOUND_SO AND NOT ORT_LIB_PATH)
-        list(GET FOUND_SO 0 ORT_LIB_PATH)
-    endif()
-endforeach()
+# 1. ONNX Runtime Android (AAR ufficiale da Maven Central con header C + libonnxruntime.so)
+FetchContent_Declare(
+    onnxruntime_aar
+    URL https://maven.org
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+)
+FetchContent_MakeAvailable(onnxruntime_aar)
 
-if(ORT_INCLUDE_DIR AND ORT_LIB_PATH)
-    include_directories("${ORT_INCLUDE_DIR}")
-    add_library(onnxruntime_prebuilt SHARED IMPORTED)
-    set_target_properties(onnxruntime_prebuilt PROPERTIES IMPORTED_LOCATION "${ORT_LIB_PATH}")
-    message(STATUS "ONNX Runtime OK: ${ORT_INCLUDE_DIR} | ${ORT_LIB_PATH}")
-else()
-    message(FATAL_ERROR "ONNX Runtime non trovato in: ${CMAKE_FIND_ROOT_PATH}")
-endif()
+include_directories("${onnxruntime_aar_SOURCE_DIR}/headers")
+add_library(onnxruntime_prebuilt SHARED IMPORTED)
+set_target_properties(onnxruntime_prebuilt PROPERTIES
+    IMPORTED_LOCATION "${onnxruntime_aar_SOURCE_DIR}/jni/${ANDROID_ABI}/libonnxruntime.so"
+)
 
 # 2. Download e compilazione automatica di SoundTouch
 FetchContent_Declare(
