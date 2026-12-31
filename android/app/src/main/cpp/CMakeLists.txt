@@ -20,6 +20,7 @@ set_target_properties(onnxruntime_prebuilt PROPERTIES
 set(SOUNDTOUCH_DLL OFF CACHE BOOL "" FORCE)
 set(SOUNDSTRETCH OFF CACHE BOOL "" FORCE)
 set(OPENMP OFF CACHE BOOL "" FORCE)
+set(NEON OFF CACHE BOOL "" FORCE)
 add_subdirectory("${TP_DIR}/soundtouch" "${CMAKE_CURRENT_BINARY_DIR}/soundtouch_build")
 
 set(BUILD_PROGRAMS OFF CACHE BOOL "" FORCE)
