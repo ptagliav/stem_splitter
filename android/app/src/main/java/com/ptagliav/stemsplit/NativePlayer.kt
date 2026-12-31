@@ -10,6 +10,7 @@ object NativePlayer {
     }
 
     external fun init()
+    external fun setModelsDir(dirPath: String)
     external fun loadDir(dirPath: String): Boolean
     external fun unload()
     external fun play()
@@ -31,6 +32,7 @@ object NativePlayer {
     external fun getDuration(): Double
     external fun getChord(): String
     external fun getWaveBins(stem: Int): FloatArray
+    external fun hasStem(stem: Int): Boolean
     external fun separateWav(modelPath: String, wavPath: String, outDir: String, callback: ProgressCallback?): Int
 
     // Spartiti & Testo Karaoke

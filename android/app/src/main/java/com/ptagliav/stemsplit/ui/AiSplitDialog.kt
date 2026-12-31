@@ -151,7 +151,7 @@ fun AiSplitDialog(
                         ZipInputStream(zisRaw).use { zis ->
                             var entry = zis.nextEntry
                             while (entry != null) {
-                                val outFile = File(outDir, entry.name)
+                                val outFile = if (entry.name == "basic_pitch.onnx") File(modelsDir, "basic_pitch.onnx") else File(outDir, entry.name)
                                 FileOutputStream(outFile).use { fos -> zis.copyTo(fos, 65536) }
                                 zis.closeEntry()
                                 entry = zis.nextEntry

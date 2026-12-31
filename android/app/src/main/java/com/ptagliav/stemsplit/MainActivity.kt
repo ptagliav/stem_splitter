@@ -19,6 +19,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         requestStoragePermissionIfNeeded()
+        val modelsDir = java.io.File(filesDir, "models").apply { mkdirs() }
+        NativePlayer.setModelsDir(modelsDir.absolutePath)
         NativePlayer.init()
 
         setContent {

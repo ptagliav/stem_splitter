@@ -44,20 +44,62 @@ fun MainScreen(statusText: String) {
     var currentChord by remember { mutableStateOf("--") }
     var loadedFolder by remember { mutableStateOf(statusText) }
     var waveBins by remember { mutableStateOf(FloatArray(0)) }
+    var stemWaves by remember { mutableStateOf<Map<Int, FloatArray>>(emptyMap()) }
     var showAiDialog by remember { mutableStateOf(false) }
     var scoreStem by remember { mutableStateOf<StemState?>(null) }
     var showLyrics by remember { mutableStateOf(false) }
 
+    fun refreshAllWaveforms() {
+        val map = mutableMapOf<Int, FloatArray>()
+        var maxLen = 0
+        for (st in stems) {
+            val arr = NativePlayer.getWaveBins(st.index)
+            map[st.index] = arr
+            if (arr.size > maxLen) maxLen = arr.size
+        }
+        stemWaves = map
+        if (maxLen > 0) {
+            val mix = FloatArray(maxLen)
+            var peakAll = 0.001f
+            for (i in 0 until maxLen) {
+                var sum = 0f
+                for ((idx, arr) in map) {
+                    if (idx != 6 && i < arr.size) sum += arr[i]
+                }
+                mix[i] = sum
+                if (sum > peakAll) peakAll = sum
+            }
+            for (i in 0 until maxLen) mix[i] = (mix[i] / peakAll).coerceIn(0f, 1f)
+            waveBins = mix
+        }
+    }
+
     // Allinea gli indici (0..5) all'ordine definito nel tuo player.c
-    val stems = remember {
-        mutableStateListOf(
+    fun buildActiveStems(): List<StemState> {
+        val list = mutableListOf(
             StemState(index = 0, name = "Drums"),
             StemState(index = 1, name = "Bass"),
-            StemState(index = 3, name = "Vocals"),
-            StemState(index = 4, name = "Guitar"),
-            StemState(index = 5, name = "Piano"),
-            StemState(index = 2, name = "Other", hasScore = false)
+            StemState(index = 3, name = "Vocals")
         )
+        if (NativePlayer.hasStem(4)) list.add(StemState(index = 4, name = "Guitar"))
+        if (NativePlayer.hasStem(5)) list.add(StemState(index = 5, name = "Piano"))
+        list.add(StemState(index = 2, name = "Other", hasScore = false))
+        list.add(StemState(index = 6, name = "Click (Metro)", hasScore = false, volume = 0.65f))
+        return list
+    }
+
+    val stems = remember {
+        mutableStateListOf<StemState>().apply {
+            addAll(
+                listOf(
+                    StemState(index = 0, name = "Drums"),
+                    StemState(index = 1, name = "Bass"),
+                    StemState(index = 3, name = "Vocals"),
+                    StemState(index = 2, name = "Other", hasScore = false),
+                    StemState(index = 6, name = "Click (Metro)", hasScore = false, volume = 0.65f)
+                )
+            )
+        }
     }
 
     // Selettore cartella Android per caricare una directory con gli stem .wav
@@ -76,15 +118,16 @@ fun MainScreen(statusText: String) {
                 val mins = dur / 60
                 val secs = dur % 60
                 loadedFolder = "${fullPath.substringAfterLast("/")} (${String.format("%02d:%02d", mins, secs)})"
-                waveBins = NativePlayer.getWaveBins(0)
                 isPlaying = false
                 progress = 0.0
-                stems.forEachIndexed { idx, st ->
-                    stems[idx] = st.copy(enabled = true, solo = false, volume = 0.85f)
+                stems.clear()
+                stems.addAll(buildActiveStems())
+                stems.forEach { st ->
                     NativePlayer.setMute(st.index, false)
                     NativePlayer.setSolo(st.index, false)
-                    NativePlayer.setGain(st.index, 0.85f)
+                    NativePlayer.setGain(st.index, st.volume)
                 }
+                refreshAllWaveforms()
             } else {
                 loadedFolder = "Errore caricamento: $fullPath"
             }
@@ -134,9 +177,16 @@ fun MainScreen(statusText: String) {
                 if (NativePlayer.loadDir(outFolder)) {
                     val dur = NativePlayer.getDuration().toInt()
                     loadedFolder = "${outFolder.substringAfterLast("/")} (${String.format("%02d:%02d", dur / 60, dur % 60)})"
-                    waveBins = NativePlayer.getWaveBins(0)
                     isPlaying = false
                     progress = 0.0
+                    stems.clear()
+                    stems.addAll(buildActiveStems())
+                    stems.forEach { st ->
+                        NativePlayer.setMute(st.index, false)
+                        NativePlayer.setSolo(st.index, false)
+                        NativePlayer.setGain(st.index, st.volume)
+                    }
+                    refreshAllWaveforms()
                 }
             }
         )
@@ -399,6 +449,9 @@ fun MainScreen(statusText: String) {
                     volume = stem.volume,
                     accentColor = StemPalette[stem.name] ?: Color(0xFF58A6FF),
                     hasScore = stem.hasScore,
+                    waveBins = stemWaves[stem.index] ?: FloatArray(0),
+                    progress = progress,
+                    onSeek = { frac -> NativePlayer.seek(frac); progress = frac },
                     onToggleEnabled = { isEnabled ->
                         stems[listIdx] = stem.copy(enabled = isEnabled)
                         NativePlayer.setMute(stem.index, !isEnabled)

@@ -182,26 +182,26 @@ fun ScoreSheetDialog(
                         Canvas(modifier = Modifier.fillMaxSize().padding(16.dp)) {
                             val w = size.width
                             val h = size.height
-                            val lineGap = 11.dp.toPx()
-                            val staffTop1 = h * 0.22f
-                            val staffTop2 = h * 0.62f
-                            val lineColor = Color(0xFF30363D)
-                            val barColor = Color(0xFF6E7681)
+                            val lineGap = 17.dp.toPx()
+                            val staffTop1 = h * 0.18f
+                            val staffTop2 = h * 0.56f
+                            val lineColor = Color(0xFF6E7681)
+                            val barColor = Color(0xFFA3B3BC)
 
                             for (r in 0 until 5) {
                                 val y = staffTop1 + r * lineGap
-                                drawLine(lineColor, Offset(0f, y), Offset(w, y), strokeWidth = 1.5f)
+                                drawLine(lineColor, Offset(0f, y), Offset(w, y), strokeWidth = 3.2f)
                             }
                             if (isPiano) {
                                 for (r in 0 until 5) {
                                     val y = staffTop2 + r * lineGap
-                                    drawLine(lineColor, Offset(0f, y), Offset(w, y), strokeWidth = 1.5f)
+                                    drawLine(lineColor, Offset(0f, y), Offset(w, y), strokeWidth = 3.2f)
                                 }
                             } else if (hasTab) {
                                 val numStrings = if (stemIndex == 1) 4 else 6
                                 for (s in 0 until numStrings) {
                                     val y = staffTop2 + s * (lineGap * 1.15f)
-                                    drawLine(lineColor, Offset(0f, y), Offset(w, y), strokeWidth = 1.5f)
+                                    drawLine(lineColor, Offset(0f, y), Offset(w, y), strokeWidth = 3.2f)
                                 }
                             }
 
@@ -211,13 +211,14 @@ fun ScoreSheetDialog(
 
                             val textPaint = android.graphics.Paint().apply {
                                 color = android.graphics.Color.WHITE
-                                textSize = 11.sp.toPx()
+                                textSize = 15.sp.toPx()
+                                isFakeBoldText = true
                                 isAntiAlias = true
                                 textAlign = android.graphics.Paint.Align.CENTER
                             }
                             val chordPaint = android.graphics.Paint().apply {
                                 color = android.graphics.Color.parseColor("#58A6FF")
-                                textSize = 13.sp.toPx()
+                                textSize = 18.sp.toPx()
                                 isFakeBoldText = true
                                 isAntiAlias = true
                             }
@@ -225,7 +226,7 @@ fun ScoreSheetDialog(
                             for (b in 0..4) {
                                 val bx = b * 16 * stepW
                                 val bottomY = if (isPiano || hasTab) staffTop2 + 4 * lineGap else staffTop1 + 4 * lineGap
-                                drawLine(barColor, Offset(bx, staffTop1), Offset(bx, bottomY), strokeWidth = 2f)
+                                drawLine(barColor, Offset(bx, staffTop1), Offset(bx, bottomY), strokeWidth = 3.5f)
                                 if (b < 4 && (stemIndex == 4 || stemIndex == 5)) {
                                     val hbIdx = (pageOffsetBars + b) * 2
                                     val c1 = NativePlayer.getScoreChord(stemIndex, hbIdx)
@@ -259,8 +260,8 @@ fun ScoreSheetDialog(
                                 val nx = (k + 0.5f) * stepW
 
                                 if (isDrums) {
-                                    if (step1 == 1) drawCircle(accentColor, radius = 5.5f, center = Offset(nx, staffTop1 + 3.5f * lineGap))
-                                    if (sharp1) drawCircle(Color.White, radius = 5.5f, center = Offset(nx, staffTop1 + 1.5f * lineGap))
+                                    if (step1 == 1) drawCircle(accentColor, radius = 8.5f, center = Offset(nx, staffTop1 + 3.5f * lineGap))
+                                    if (sharp1) drawCircle(Color.White, radius = 8.5f, center = Offset(nx, staffTop1 + 1.5f * lineGap))
                                     if (tabStr == 1) {
                                         val hy = staffTop1 - 0.5f * lineGap
                                         drawLine(Color(0xFFD29922), Offset(nx - 5f, hy - 5f), Offset(nx + 5f, hy + 5f), 2f)
@@ -270,19 +271,19 @@ fun ScoreSheetDialog(
                                     if (midi > 0) {
                                         val ny = midLine1 - step1 * (lineGap * 0.5f)
                                         if (dur >= 8) {
-                                            drawCircle(accentColor, radius = 6f, center = Offset(nx, ny), style = androidx.compose.ui.graphics.drawscope.Stroke(2.2f))
+                                            drawCircle(accentColor, radius = 9f, center = Offset(nx, ny), style = androidx.compose.ui.graphics.drawscope.Stroke(2.2f))
                                         } else {
-                                            drawCircle(accentColor, radius = 6f, center = Offset(nx, ny))
+                                            drawCircle(accentColor, radius = 9f, center = Offset(nx, ny))
                                         }
-                                        if (sharp1) drawContext.canvas.nativeCanvas.drawText("#", nx - 11f, ny + 4f, textPaint)
+                                        if (sharp1) drawContext.canvas.nativeCanvas.drawText("#", nx - 16f, ny + 5.5f, textPaint)
                                     }
                                     if (isPiano && tabStr == 1) {
                                         val lhy = midLine2 - tabFret * (lineGap * 0.5f)
-                                        drawCircle(Color(0xFF58A6FF), radius = 5.5f, center = Offset(nx, lhy))
+                                        drawCircle(Color(0xFF58A6FF), radius = 8.5f, center = Offset(nx, lhy))
                                     } else if (hasTab && tabStr > 0) {
                                         val sy = staffTop2 + (tabStr - 1) * (lineGap * 1.15f)
-                                        drawCircle(CardDark, radius = 7f, center = Offset(nx, sy))
-                                        drawContext.canvas.nativeCanvas.drawText(tabFret.toString(), nx, sy + 4f, textPaint)
+                                        drawCircle(CardDark, radius = 10.5f, center = Offset(nx, sy))
+                                        drawContext.canvas.nativeCanvas.drawText(tabFret.toString(), nx, sy + 5.5f, textPaint)
                                     }
                                 }
                             }

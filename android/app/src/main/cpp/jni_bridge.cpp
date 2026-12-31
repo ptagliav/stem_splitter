@@ -59,6 +59,7 @@ Java_com_ptagliav_stemsplit_NativePlayer_loadDir(JNIEnv *env, jobject, jstring j
     const char *path = env->GetStringUTFChars(jDirPath, nullptr);
     if (path) g_active_folder = path;
     bool ok = player_load_dir(path);
+    if (ok) { metro_rebuild_for_dir(path); }
     env->ReleaseStringUTFChars(jDirPath, path);
     return ok ? JNI_TRUE : JNI_FALSE;
 }
@@ -374,4 +375,26 @@ Java_com_ptagliav_stemsplit_NativePlayer_nudgeLyricsOffset(JNIEnv *, jobject, jd
     if (!g_active_folder.empty()) {
         lrc_engine_nudge_offset(g_active_folder.c_str(), deltaSec);
     }
+}
+
+#include <unistd.h>
+extern "C" JNIEXPORT void JNICALL
+Java_com_ptagliav_stemsplit_NativePlayer_setModelsDir(JNIEnv *env, jobject, jstring jDir) {
+    const char *d = env->GetStringUTFChars(jDir, nullptr);
+    if (d) {
+        chdir(d);
+        env->ReleaseStringUTFChars(jDir, d);
+    }
+}
+
+extern "C" {
+#include "stem_store.h"
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_ptagliav_stemsplit_NativePlayer_hasStem(JNIEnv *, jobject, jint stem) {
+    if (stem == 6) {
+        return (metro_get_total_beats() > 0 || stem_store_get_buffer(6) != nullptr) ? JNI_TRUE : JNI_FALSE;
+    }
+    return (stem_store_get_buffer(stem) != nullptr) ? JNI_TRUE : JNI_FALSE;
 }
