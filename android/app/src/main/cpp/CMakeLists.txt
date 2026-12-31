@@ -1,44 +1,35 @@
 cmake_minimum_required(VERSION 3.22.1)
 project("stemsplit")
 
-include(FetchContent)
-
 set(ROOT_DIR "${CMAKE_SOURCE_DIR}/../../../../")
-set(ORT_DIR "${CMAKE_SOURCE_DIR}/../../../libs_ort/extracted")
-include_directories(${ROOT_DIR} "${ORT_DIR}/headers")
+set(TP_DIR "${CMAKE_SOURCE_DIR}/../../../third_party")
 
+include_directories(
+    ${ROOT_DIR}
+    "${TP_DIR}/ort/headers"
+    "${TP_DIR}/soundtouch/include"
+    "${TP_DIR}/libsndfile/include"
+)
+
+# 1. ONNX Runtime Android precompilato
 add_library(onnxruntime_prebuilt SHARED IMPORTED)
 set_target_properties(onnxruntime_prebuilt PROPERTIES
-    IMPORTED_LOCATION "${ORT_DIR}/jni/${ANDROID_ABI}/libonnxruntime.so"
+    IMPORTED_LOCATION "${TP_DIR}/ort/jni/${ANDROID_ABI}/libonnxruntime.so"
 )
 
-# 2. Download e compilazione automatica di SoundTouch
-FetchContent_Declare(
-    soundtouch
-    GIT_REPOSITORY https://codeberg.org
-    GIT_TAG 2.3.3
-    GIT_SHALLOW TRUE
-)
+# 2. SoundTouch locale
 set(SOUNDTOUCH_DLL OFF CACHE BOOL "" FORCE)
 set(SOUNDSTRETCH OFF CACHE BOOL "" FORCE)
 set(OPENMP OFF CACHE BOOL "" FORCE)
-FetchContent_MakeAvailable(soundtouch)
-include_directories(${soundtouch_SOURCE_DIR}/include ${soundtouch_SOURCE_DIR})
+add_subdirectory("${TP_DIR}/soundtouch" "${CMAKE_CURRENT_BINARY_DIR}/soundtouch_build")
 
-# 3. Download e compilazione automatica di libsndfile (solo WAV/FLAC/OGG essenziali)
-FetchContent_Declare(
-    libsndfile
-    GIT_REPOSITORY https://github.com
-    GIT_TAG 1.2.2
-    GIT_SHALLOW TRUE
-)
+# 3. libsndfile locale
 set(BUILD_PROGRAMS OFF CACHE BOOL "" FORCE)
 set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(BUILD_TESTING OFF CACHE BOOL "" FORCE)
 set(ENABLE_EXTERNAL_LIBS OFF CACHE BOOL "" FORCE)
 set(ENABLE_MPEG OFF CACHE BOOL "" FORCE)
-FetchContent_MakeAvailable(libsndfile)
-include_directories(${libsndfile_SOURCE_DIR}/include)
+add_subdirectory("${TP_DIR}/libsndfile" "${CMAKE_CURRENT_BINARY_DIR}/libsndfile_build")
 
 # 4. Sorgenti Core di stem-split
 set(CORE_SOURCES

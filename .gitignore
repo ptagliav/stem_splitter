@@ -15,3 +15,4 @@ android/app/build/
 android/.idea/
 android/local.properties
 android/app/libs_ort/
+android/app/third_party/

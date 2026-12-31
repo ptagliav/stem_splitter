@@ -13,13 +13,19 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Download ONNX Runtime Android AAR
+      - name: Download Native Dependencies (ORT, SoundTouch, libsndfile)
         run: |
-          mkdir -p android/app/libs_ort
-          HOST="repo1.maven.org"
-          PATH_ORT="maven2/com/microsoft/onnxruntime/onnxruntime-android/1.20.0/onnxruntime-android-1.20.0.aar"
-          curl -fL "https://${HOST}/${PATH_ORT}" -o android/app/libs_ort/ort.aar
-          unzip -q android/app/libs_ort/ort.aar -d android/app/libs_ort/extracted
+          mkdir -p android/app/third_party
+          curl -fL "https://maven.org" -o /tmp/ort.aar
+          unzip -q /tmp/ort.aar -d android/app/third_party/ort
+
+          curl -fL "https://github.com" -o /tmp/st.tar.gz
+          tar -xzf /tmp/st.tar.gz -C android/app/third_party
+          mv android/app/third_party/soundtouch-2.3.3 android/app/third_party/soundtouch
+
+          curl -fL "https://github.com" -o /tmp/snd.tar.xz
+          tar -xJf /tmp/snd.tar.xz -C android/app/third_party
+          mv android/app/third_party/libsndfile-1.2.2 android/app/third_party/libsndfile
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
