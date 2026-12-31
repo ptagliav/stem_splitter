@@ -16,14 +16,14 @@ jobs:
       - name: Download Native Dependencies (ORT, SoundTouch, libsndfile)
         run: |
           mkdir -p android/app/third_party
-          curl -fL "https://maven.org" -o /tmp/ort.aar
+          MVN="repo1.maven.org"
+          GH="github.com"
+          curl -fL "https://${MVN}/maven2/com/microsoft/onnxruntime/onnxruntime-android/1.20.0/onnxruntime-android-1.20.0.aar" -o /tmp/ort.aar
           unzip -q /tmp/ort.aar -d android/app/third_party/ort
 
-          curl -fL "https://github.com" -o /tmp/st.tar.gz
-          tar -xzf /tmp/st.tar.gz -C android/app/third_party
-          mv android/app/third_party/soundtouch-2.3.3 android/app/third_party/soundtouch
+          git clone --depth 1 --branch 2.3.3 "https://${GH}/lv2/soundtouch.git" android/app/third_party/soundtouch ||           git clone --depth 1 "https://${GH}/sillsdev/soundtouch.git" android/app/third_party/soundtouch
 
-          curl -fL "https://github.com" -o /tmp/snd.tar.xz
+          curl -fL "https://${GH}/libsndfile/libsndfile/releases/download/1.2.2/libsndfile-1.2.2.tar.xz" -o /tmp/snd.tar.xz
           tar -xJf /tmp/snd.tar.xz -C android/app/third_party
           mv android/app/third_party/libsndfile-1.2.2 android/app/third_party/libsndfile
 
