@@ -18,10 +18,22 @@ jobs:
           mkdir -p android/app/third_party
           MVN="repo1.maven.org"
           GH="github.com"
+          SURINA="www.surina.net"
+          UBU="https://ubuntu.com"
+
           curl -fL "https://${MVN}/maven2/com/microsoft/onnxruntime/onnxruntime-android/1.20.0/onnxruntime-android-1.20.0.aar" -o /tmp/ort.aar
           unzip -q /tmp/ort.aar -d android/app/third_party/ort
 
-          git clone --depth 1 --branch 2.3.3 "https://${GH}/lv2/soundtouch.git" android/app/third_party/soundtouch ||           git clone --depth 1 "https://${GH}/sillsdev/soundtouch.git" android/app/third_party/soundtouch
+          if curl -fL "https://${SURINA}/soundtouch/soundtouch-2.3.3.tar.gz" -o /tmp/st.tar.gz; then
+            tar -xzf /tmp/st.tar.gz -C android/app/third_party
+            mv android/app/third_party/soundtouch* android/app/third_party/soundtouch 2>/dev/null || true
+          fi
+          if [ ! -f android/app/third_party/soundtouch/CMakeLists.txt ]; then
+            rm -rf android/app/third_party/soundtouch*
+            curl -fL "http://${UBU}/soundtouch_2.3.2+ds1.orig.tar.xz" -o /tmp/st.tar.xz
+            tar -xJf /tmp/st.tar.xz -C android/app/third_party
+            mv android/app/third_party/soundtouch-* android/app/third_party/soundtouch
+          fi
 
           curl -fL "https://${GH}/libsndfile/libsndfile/releases/download/1.2.2/libsndfile-1.2.2.tar.xz" -o /tmp/snd.tar.xz
           tar -xJf /tmp/snd.tar.xz -C android/app/third_party
