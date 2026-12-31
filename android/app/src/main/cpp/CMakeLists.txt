@@ -4,20 +4,12 @@ project("stemsplit")
 include(FetchContent)
 
 set(ROOT_DIR "${CMAKE_SOURCE_DIR}/../../../../")
-include_directories(${ROOT_DIR})
+set(ORT_DIR "${CMAKE_SOURCE_DIR}/../../../libs_ort/extracted")
+include_directories(${ROOT_DIR} "${ORT_DIR}/headers")
 
-# 1. ONNX Runtime Android (AAR ufficiale da Maven Central)
-FetchContent_Declare(
-    onnxruntime_aar
-    URL https:https://maven.org
-    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
-)
-FetchContent_MakeAvailable(onnxruntime_aar)
-
-include_directories("${onnxruntime_aar_SOURCE_DIR}/headers")
 add_library(onnxruntime_prebuilt SHARED IMPORTED)
 set_target_properties(onnxruntime_prebuilt PROPERTIES
-    IMPORTED_LOCATION "${onnxruntime_aar_SOURCE_DIR}/jni/${ANDROID_ABI}/libonnxruntime.so"
+    IMPORTED_LOCATION "${ORT_DIR}/jni/${ANDROID_ABI}/libonnxruntime.so"
 )
 
 # 2. Download e compilazione automatica di SoundTouch

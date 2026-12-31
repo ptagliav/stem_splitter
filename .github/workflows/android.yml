@@ -13,6 +13,14 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Download ONNX Runtime Android AAR
+        run: |
+          mkdir -p android/app/libs_ort
+          HOST="repo1.maven.org"
+          PATH_ORT="maven2/com/microsoft/onnxruntime/onnxruntime-android/1.20.0/onnxruntime-android-1.20.0.aar"
+          curl -fL "https://${HOST}/${PATH_ORT}" -o android/app/libs_ort/ort.aar
+          unzip -q android/app/libs_ort/ort.aar -d android/app/libs_ort/extracted
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
