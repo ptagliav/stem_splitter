@@ -12,6 +12,8 @@ static GtkWidget *sliders[STEMS];
 static GtkWidget *mute_btns[STEMS];
 static GtkWidget *solo_btns[STEMS];
 static GtkWidget *wave_areas[STEMS];
+static GtkWidget *master_slider = NULL;
+static GtkWidget *master_val_lbl = NULL;
 static guint mixer_tick_id = 0;
 
 static double zoom_level = 1.0;
@@ -74,6 +76,9 @@ static void update_optional_rows_visibility(void) {
 
 void mixer_sync_ui(void) {
   update_optional_rows_visibility();
+  if (master_slider && GTK_IS_RANGE(master_slider))
+    gtk_range_set_value(GTK_RANGE(master_slider),
+                        player_get_master_gain() * 100.0);
   for (int i = 0; i < STEMS; i++) {
     if (sliders[i] && GTK_IS_RANGE(sliders[i]))
       gtk_range_set_value(GTK_RANGE(sliders[i]), player_get_gain(i) * 100.0);
@@ -347,6 +352,16 @@ static gboolean on_wave_scroll(GtkWidget *w_area, GdkEventScroll *ev,
   }
   return TRUE;
 }
+static void on_master_vol(GtkRange *r, gpointer d) {
+  (void)d;
+  double val = gtk_range_get_value(r);
+  player_set_master_gain((float)(val / 100.0));
+  if (master_val_lbl && GTK_IS_LABEL(master_val_lbl)) {
+    char buf[16];
+    snprintf(buf, sizeof(buf), "%.0f%%", val);
+    gtk_label_set_text(GTK_LABEL(master_val_lbl), buf);
+  }
+}
 static void on_vol(GtkRange *r, gpointer idx) {
   player_set_gain((int)(intptr_t)idx, (float)(gtk_range_get_value(r) / 100.0));
 }
@@ -387,6 +402,8 @@ static void on_mixer_destroy(GtkWidget *w, gpointer d) {
     g_source_remove(mixer_tick_id);
     mixer_tick_id = 0;
   }
+  master_slider = NULL;
+  master_val_lbl = NULL;
   for (int i = 0; i < STEMS; i++) {
     track_rows[i] = NULL;
     vu_bars[i] = NULL;
@@ -404,6 +421,30 @@ GtkWidget *mixer_create_widget(void) {
   apply_mixer_css();
   GtkWidget *vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 3);
   g_signal_connect(vbox, "destroy", G_CALLBACK(on_mixer_destroy), NULL);
+  // Barra MASTER VOLUME in cima al mixer
+  GtkWidget *m_row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+  gtk_style_context_add_class(gtk_widget_get_style_context(m_row), "track-row");
+  GtkWidget *m_lbl = gtk_label_new(NULL);
+  gtk_label_set_markup(GTK_LABEL(m_lbl), "MASTER VOLUME");
+  gtk_widget_set_size_request(m_lbl, 135, -1);
+  gtk_widget_set_halign(m_lbl, GTK_ALIGN_START);
+  master_slider =
+      gtk_scale_new_with_range(GTK_ORIENTATION_HORIZONTAL, 0.0, 150.0, 1.0);
+  gtk_range_set_value(GTK_RANGE(master_slider),
+                      player_get_master_gain() * 100.0);
+  gtk_scale_set_draw_value(GTK_SCALE(master_slider), FALSE);
+  gtk_widget_set_tooltip_text(master_slider, TR(TIP_MIXER_MASTER));
+  g_signal_connect(master_slider, "value-changed", G_CALLBACK(on_master_vol),
+                   NULL);
+  char m_init_txt[16];
+  snprintf(m_init_txt, sizeof(m_init_txt), "%.0f%%",
+           player_get_master_gain() * 100.0);
+  master_val_lbl = gtk_label_new(m_init_txt);
+  gtk_widget_set_size_request(master_val_lbl, 45, -1);
+  gtk_box_pack_start(GTK_BOX(m_row), m_lbl, FALSE, FALSE, 4);
+  gtk_box_pack_start(GTK_BOX(m_row), master_slider, TRUE, TRUE, 0);
+  gtk_box_pack_end(GTK_BOX(m_row), master_val_lbl, FALSE, FALSE, 4);
+  gtk_box_pack_start(GTK_BOX(vbox), m_row, FALSE, FALSE, 2);
   const char *titles[STEMS] = {"DRUMS",  "BASS",  "OTHER", "VOCALS",
                                "GUITAR", "PIANO", "CLICK"};
   for (int i = 0; i < STEMS; i++) {

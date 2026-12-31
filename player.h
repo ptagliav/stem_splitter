@@ -20,6 +20,8 @@ void player_set_solo(int stem, bool solo);
 float player_get_gain(int stem);
 bool player_get_mute(int stem);
 bool player_get_solo(int stem);
+void player_set_master_gain(float gain);
+float player_get_master_gain(void);
 void player_set_loop(bool enable);
 bool player_get_loop(void);
 void player_set_loop_bounds(double start_frac, double end_frac);
@@ -39,4 +41,3 @@ size_t player_get_total_frames(void);
 const float *player_get_stem_buffer(int stem);
 
 #endif
-

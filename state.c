@@ -34,6 +34,7 @@ void state_save(GtkWindow *win, const char *folder) {
           player_get_loop() ? 1 : 0, player_get_loop_start(),
           player_get_loop_end());
   fprintf(f, "vel=%.1f\npitch=%.1f\n", player_get_tempo(), player_get_pitch());
+  fprintf(f, "master=%.3f\n", player_get_master_gain());
   for (int i = 0; i < STEMS; i++) {
     fprintf(f, "stem%d=%.3f,%d,%d\n", i, player_get_gain(i),
             player_get_mute(i) ? 1 : 0, player_get_solo(i) ? 1 : 0);
@@ -78,7 +79,7 @@ void state_restore_session(GtkListBox *playlist_box, char *out_folder,
   char line[600], folder[256] = {0};
   double pos = 0.0, ls = 0.0, le = 1.0;
   int loop = 0;
-  float vel = 100.0f, pitch = 0.0f;
+  float vel = 100.0f, pitch = 0.0f, master = 1.0f;
   float gains[STEMS] = {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.5f};
   int mutes[STEMS] = {0}, solos[STEMS] = {0};
 
@@ -94,6 +95,7 @@ void state_restore_session(GtkListBox *playlist_box, char *out_folder,
     sscanf(line, "loop_end=%lf", &le);
     sscanf(line, "vel=%f", &vel);
     sscanf(line, "pitch=%f", &pitch);
+    sscanf(line, "master=%f", &master);
     for (int i = 0; i < STEMS; i++) {
       char fmt[32];
       snprintf(fmt, sizeof(fmt), "stem%d=%%f,%%d,%%d", i);
@@ -122,6 +124,7 @@ void state_restore_session(GtkListBox *playlist_box, char *out_folder,
   player_set_loop(loop != 0);
   player_set_tempo(vel);
   player_set_pitch(pitch);
+  player_set_master_gain(master);
   player_seek(pos);
   for (int i = 0; i < STEMS; i++) {
     player_set_gain(i, gains[i]);

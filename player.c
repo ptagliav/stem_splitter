@@ -19,6 +19,7 @@ static atomic_bool playing = false, loop_en = false, dsp_dirty = true,
                    dsp_clr = false;
 static _Atomic double loop_s = 0.0, loop_e = 1.0;
 static _Atomic float cur_tempo = 100.0f, cur_pitch = 0.0f;
+static _Atomic float master_gain = 1.0f;
 static _Atomic(const char *) cur_chord = "--";
 
 static float g_fifo[FIFO_CAP * CHANNELS];
@@ -120,10 +121,16 @@ static void data_callback(ma_device *pDevice, void *pOutput, const void *pInput,
 
   fill_dsp_fifo(frameCount);
 
+  float mg = atomic_load(&master_gain);
   ma_uint32 copied = 0;
   while (copied < frameCount && g_fifo_len > 0) {
     for (int c = 0; c < CHANNELS; c++) {
-      out[copied * CHANNELS + c] = g_fifo[g_fifo_r * CHANNELS + c];
+      float sample = g_fifo[g_fifo_r * CHANNELS + c] * mg;
+      if (sample > 1.0f)
+        sample = 1.0f;
+      else if (sample < -1.0f)
+        sample = -1.0f;
+      out[copied * CHANNELS + c] = sample;
     }
     g_fifo_r = (g_fifo_r + 1) % FIFO_CAP;
     g_fifo_len--;
@@ -222,6 +229,15 @@ void player_set_pitch(float p) {
   atomic_store(&cur_pitch, p);
   atomic_store(&dsp_dirty, true);
 }
+void player_set_master_gain(float g) {
+  if (g < 0.0f)
+    g = 0.0f;
+  if (g > 1.5f)
+    g = 1.5f;
+  atomic_store(&master_gain, g);
+}
+float player_get_master_gain(void) { return atomic_load(&master_gain); }
+
 void player_skip(double sec) {
   long nx = (long)atomic_load(&pos) + (long)(sec * SAMPLE_RATE);
   size_t t = atomic_load(&total_frames);

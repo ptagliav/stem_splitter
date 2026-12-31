@@ -153,6 +153,11 @@ static const char *TABLE[STR_COUNT][LANG_COUNT] = {
                        "Adjust track volume (0% - 150%)",
                        "Régler le volume de cette piste (0% - 150%)",
                        "Ajustar el volumen de esta pista (0% - 150%)"},
+    [TIP_MIXER_MASTER] = {"Regola il volume generale di uscita (0% - 150%)",
+                          "Adjust overall master output volume (0% - 150%)",
+                          "Régler le volume principal de sortie (0% - 150%)",
+                          "Ajustar el volumen general de salida (0% - 150%)"},
+
     [TIP_MIXER_WAVE] =
         {"Click: Sposta testina | Shift+Click: Inizio Loop (IN) | Click "
          "Destro: Fine Loop (OUT) | Rotellina: Zoom | Ctrl+Trascina: Pan",
@@ -162,7 +167,6 @@ static const char *TABLE[STR_COUNT][LANG_COUNT] = {
          "Boucle (OUT) | Molette : Zoom | Ctrl+Glisser : Pan",
          "Clic: Posición | Mayús+Clic: Inicio Bucle (IN) | Clic Derecho: Fin "
          "Bucle (OUT) | Rueda: Zoom | Ctrl+Arrastrar: Pan"},
-
     // Spartito Unificato (score_ui)
     [STR_SCORE_WIN_TITLE] = {"Spartito & Tablatura (AI)",
                              "Score & Tablature (AI)",
@@ -500,17 +504,16 @@ static const char *TABLE[STR_COUNT][LANG_COUNT] = {
     // Popup attesa modale (dialogs_ui.c)
     [STR_BUSY_TITLE] = {"Elaborazione in corso...", "Processing...",
                         "Traitement en cours...", "Procesando..."},
-
     [STR_BUSY_LOADING_SONG] =
         {"Caricamento di \"%s\" in corso...\nAttendi, l'applicazione non può "
-         "accettare altri comandi.",
+                               "accettare altri comandi.",
          "Loading \"%s\"...\nPlease wait, the application cannot accept new "
-         "commands.",
+                        "commands.",
          "Chargement de « %s » en cours...\nVeuillez patienter, l'application "
          "ne peut pas accepter d'autres commandes.",
-         "Cargando \"%s\"...\nEspere por favor, la aplicación no puede aceptar "
-         "nuevos comandos."},
-
+         "Cargando \"%s\""
+             "...\nEspere por favor, la aplicación no puede aceptar "
+             "nuevos comandos."},
     [STR_BUSY_LOADING_STEMS] =
         {"Caricamento tracce separate e metronomo AI...\nAttendi, "
          "l'applicazione sta lavorando.",
@@ -520,12 +523,68 @@ static const char *TABLE[STR_COUNT][LANG_COUNT] = {
          "patienter pendant le traitement.",
          "Cargando pistas separadas y metrónomo IA...\nEspere por favor "
          "mientras la aplicación trabaja."},
-    [STR_BUSY_REBUILDING] = {
-        "Aggiornamento metronomo e spartiti in corso...\nAttendi il "
-        "completamento.",
-        "Updating metronome and scores...\nPlease wait until finished.",
-        "Mise à jour du métronome et des partitions...\nVeuillez patienter.",
-        "Actualizando metrónomo y partituras...\nEspere a que finalice."}};
+    [STR_BUSY_REBUILDING] =
+        {"Aggiornamento metronomo e spartiti in corso...\nAttendi il "
+         "completamento.",
+         "Updating metronome and scores...\nPlease wait until finished.",
+         "Mise à jour du métronome et des partitions...\nVeuillez patienter.",
+         "Actualizando metrónomo y partituras...\nEspere a que finalice."},
+    [STR_BUSY_EXPORTING] = {
+        "Esportazione e codifica audio in corso...\nAttendi il completamento.",
+        "Exporting and encoding audio...\nPlease wait until finished.",
+        "Exportation et encodage audio en cours...\nVeuillez patienter.",
+        "Exportando y codificando audio...\nEspere a que finalice."},
+    // Esportazione Audio (exporter.c)
+    [STR_EXP_WIN_TITLE] = {"Esporta Audio", "Export Audio", "Exporter Audio",
+                           "Exportar Audio"},
+    [STR_EXP_BTN_CANCEL] = {"_Annulla", "_Cancel", "_Annuler", "_Cancelar"},
+    [STR_EXP_BTN_OK] = {"_Esporta...", "_Export...", "_Exporter...",
+                        "_Exportar..."},
+    [STR_EXP_STEP1] =
+        {"1. Seleziona le tracce da includere (con i volumi del mixer):",
+         "1. Select tracks to include (with mixer volumes):",
+         "1. Sélectionnez les pistes à inclure (avec les volumes du mixeur) :",
+         "1. Seleccione las pistas a incluir (con los volúmenes del "
+         "mezclador):"},
+    [STR_EXP_STEP2] = {"2. Modalità di esportazione:", "2. Export mode:",
+                       "2. Mode d'exportation :", "2. Modo de exportación:"},
+    [STR_EXP_MODE_MIX] =
+        {"File unico (raggruppa le tracce selezionate in un solo mix)",
+         "Single file (group selected tracks into one mix)",
+         "Fichier unique (regrouper les pistes sélectionnées en un seul mix)",
+         "Archivo único (agrupar las pistas seleccionadas en una sola mezcla)"},
+    [STR_EXP_MODE_SEP] =
+        {"File singoli (salva ogni traccia selezionata in un file separato)",
+         "Separate files (save each selected track as an individual file)",
+         "Fichiers séparés (enregistrer chaque piste sélectionnée séparément)",
+         "Archivos individuales (guardar cada pista seleccionada por "
+         "separado)"},
+    [STR_EXP_CHK_LOOP] = {"Esporta solo selezione Start -> Stop",
+                          "Export Start -> Stop selection only",
+                          "Exporter uniquement la sélection Start -> Stop",
+                          "Exportar solo la selección Start -> Stop"},
+    [STR_EXP_STEP3] = {"3. Formato file:", "3. File format:",
+                       "3. Format de fichier :", "3. Formato de archivo:"},
+    [STR_EXP_DLG_SAVE] = {"Salva file audio", "Save audio file",
+                          "Enregistrer le fichier audio",
+                          "Guardar archivo de audio"},
+    [STR_EXP_DLG_SAVE_BTN] = {"_Salva", "_Save", "_Enregistrer", "_Guardar"},
+    [STR_EXP_DLG_DIR] = {"Seleziona cartella di destinazione",
+                         "Select destination folder",
+                         "Sélectionner le dossier de destination",
+                         "Seleccionar carpeta de destino"},
+    [STR_EXP_DLG_DIR_BTN] = {"_Esporta qui", "_Export here", "_Exporter ici",
+                             "_Exportar aquí"},
+    [STR_EXP_MSG_OK] = {"Esportazione completata con successo!",
+                        "Export completed successfully!",
+                        "Exportation terminée avec succès !",
+                        "¡Exportación completada con éxito!"},
+    [STR_EXP_MSG_ERR] = {"Errore durante l'esportazione (verifica ffmpeg).",
+                         "Error during export (check ffmpeg).",
+                         "Erreur lors de l'exportation (vérifiez ffmpeg).",
+                         "Error durante la exportación (verifique ffmpeg)."},
+
+};
 static void get_cfg_path(char *buf, size_t len) {
   snprintf(buf, len, "%s/stem_splitter/lang.cfg", g_get_user_config_dir());
 }
