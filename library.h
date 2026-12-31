@@ -1,7 +1,9 @@
 #ifndef LIBRARY_H
 #define LIBRARY_H
 
+#ifndef __ANDROID__
 #include <gtk/gtk.h>
+#endif
 #include <stdbool.h>
 
 typedef struct {

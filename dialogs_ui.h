@@ -1,7 +1,9 @@
 #ifndef DIALOGS_UI_H
 #define DIALOGS_UI_H
 
+#ifndef __ANDROID__
 #include <gtk/gtk.h>
+#endif
 
 typedef void (*SongLoadedCb)(const char *folder, const char *title, const char *bpm, const char *key);
 

@@ -1,0 +1,359 @@
+package com.ptagliav.stemsplit.ui
+
+import android.net.Uri
+import android.os.Environment
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.ptagliav.stemsplit.NativePlayer
+import kotlinx.coroutines.delay
+
+data class StemState(
+    val index: Int,
+    val name: String,
+    val enabled: Boolean = true,
+    val solo: Boolean = false,
+    val volume: Float = 0.85f,
+    val hasScore: Boolean = true
+)
+
+@Composable
+fun MainScreen(statusText: String) {
+    var isPlaying by remember { mutableStateOf(false) }
+    var isLoopEnabled by remember { mutableStateOf(false) }
+    var tempoPct by remember { mutableFloatStateOf(1.0f) }
+    var pitchSemi by remember { mutableFloatStateOf(0f) }
+    var progress by remember { mutableDoubleStateOf(0.0) }
+    var currentChord by remember { mutableStateOf("--") }
+    var loadedFolder by remember { mutableStateOf(statusText) }
+    var waveBins by remember { mutableStateOf(FloatArray(0)) }
+
+    // Allinea gli indici (0..5) all'ordine definito nel tuo player.c
+    val stems = remember {
+        mutableStateListOf(
+            StemState(index = 0, name = "Drums"),
+            StemState(index = 1, name = "Bass"),
+            StemState(index = 2, name = "Vocals"),
+            StemState(index = 4, name = "Guitar"),
+            StemState(index = 5, name = "Piano"),
+            StemState(index = 3, name = "Other", hasScore = false)
+        )
+    }
+
+    // Selettore cartella Android per caricare una directory con gli stem .wav
+    val folderPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { uri: Uri? ->
+        uri?.path?.let { rawPath ->
+            val relPath = rawPath.substringAfter("primary:", "")
+            val fullPath = if (relPath.isNotEmpty()) {
+                "${Environment.getExternalStorageDirectory().absolutePath}/$relPath"
+            } else rawPath
+
+            val ok = NativePlayer.loadDir(fullPath)
+            if (ok) {
+                loadedFolder = fullPath.substringAfterLast("/")
+                waveBins = NativePlayer.getWaveBins(0) // Picchi waveform
+                isPlaying = false
+                progress = 0.0
+            } else {
+                loadedFolder = "Errore caricamento: $fullPath"
+            }
+        }
+    }
+
+    // Loop di aggiornamento UI sincronizzato con il motore C (25 fps)
+    LaunchedEffect(isPlaying) {
+        while (isPlaying) {
+            progress = NativePlayer.getProgress()
+            val chord = NativePlayer.getChord()
+            if (chord.isNotEmpty()) currentChord = chord
+            delay(40L)
+        }
+    }
+
+    Column(
+        modifier = Modifier
+        .fillMaxSize()
+        .background(BgDark)
+        .statusBarsPadding()
+        .navigationBarsPadding()
+    ) {
+        // 1. Visualizzatore Waveform + Beat (toccabile per fare Seek)
+        Box(
+            modifier = Modifier
+            .fillMaxWidth()
+            .height(165.dp)
+            .padding(12.dp)
+            .pointerInput(Unit) {
+                detectTapGestures { offset ->
+                    val frac = (offset.x / size.width).coerceIn(0f, 1f).toDouble()
+                    NativePlayer.seek(frac)
+                    progress = frac
+                }
+            },
+            contentAlignment = Alignment.Center
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val centerY = size.height / 2f
+                drawLine(
+                    color = BorderInactive,
+                    start = Offset(0f, centerY),
+                    end = Offset(size.width, centerY),
+                    strokeWidth = 2f
+                )
+
+                // Disegna la waveform reale estratta da player_get_wave_peak()
+                if (waveBins.isNotEmpty()) {
+                    val stepX = size.width / waveBins.size
+                    for (i in waveBins.indices) {
+                        val x = i * stepX
+                        val amp = (waveBins[i] * centerY * 0.9f).coerceAtLeast(2f)
+                        val played = (i.toDouble() / waveBins.size) <= progress
+                        drawLine(
+                            color = if (played) Color(0xFF58A6FF) else Color(0xFF30363D),
+                            start = Offset(x, centerY - amp),
+                            end = Offset(x, centerY + amp),
+                            strokeWidth = (stepX * 0.8f).coerceAtLeast(1.5f)
+                        )
+                    }
+                }
+
+                // Cursore di riproduzione verticale
+                val cursorX = (progress * size.width).toFloat()
+                drawLine(
+                    color = Color(0xFFF85149),
+                    start = Offset(cursorX, 8f),
+                    end = Offset(cursorX, size.height - 8f),
+                    strokeWidth = 4f
+                )
+            }
+
+            // Badge Accordo corrente in alto a sinistra
+            Surface(
+                color = CardDark.copy(alpha = 0.85f),
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier.align(Alignment.TopStart)
+            ) {
+                Text(
+                    text = "Chord: $currentChord",
+                    color = Color(0xFF58A6FF),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                )
+            }
+
+            Text(
+                text = loadedFolder,
+                color = Color(0xFF8B949E),
+                fontSize = 11.sp,
+                modifier = Modifier.align(Alignment.BottomEnd)
+            )
+        }
+
+        // 2. Barra Azioni Principali (START/STOP, LOOP A-B, RESET, APRI)
+        Row(
+            modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Button(
+                onClick = {
+                    if (isPlaying) {
+                        NativePlayer.pause()
+                        isPlaying = false
+                    } else {
+                        NativePlayer.play()
+                        isPlaying = true
+                    }
+                },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (isPlaying) StopRed else PlayGreen
+                ),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.weight(1.2f)
+            ) {
+                Text(if (isPlaying) "STOP" else "START", fontWeight = FontWeight.Bold)
+            }
+
+            Surface(
+                onClick = {
+                    isLoopEnabled = !isLoopEnabled
+                    NativePlayer.setLoop(isLoopEnabled)
+                },
+                color = if (isLoopEnabled) Color(0xFF1F6FEB) else PillDark,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.weight(1f).height(40.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text("LOOP A-B", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+
+            Surface(
+                onClick = {
+                    NativePlayer.stop()
+                    NativePlayer.rewind()
+                    isPlaying = false
+                    progress = 0.0
+                },
+                color = PillDark,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.weight(1f).height(40.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text("REWIND", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+
+            Surface(
+                onClick = { folderPicker.launch(null) },
+                color = PillDark,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.weight(1f).height(40.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text("APRI", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        // 3. Card Tempo & Pitch collegata a SoundTouch (player_set_tempo / player_set_pitch)
+        Surface(
+            modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp),
+            shape = RoundedCornerShape(12.dp),
+            color = CardDark
+        ) {
+            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SmallRoundBtn("-5") {
+                        tempoPct = (tempoPct - 0.05f).coerceIn(0.5f, 1.5f)
+                        NativePlayer.setTempo(tempoPct * 100f)
+                    }
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "${(tempoPct * 100).toInt()}%",
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
+                        modifier = Modifier.width(44.dp)
+                    )
+                    Slider(
+                        value = tempoPct,
+                        onValueChange = {
+                            tempoPct = it
+                            NativePlayer.setTempo(it * 100f)
+                        },
+                        valueRange = 0.5f..1.5f,
+                        colors = SliderDefaults.colors(
+                            thumbColor = Color(0xFF58A6FF),
+                            activeTrackColor = Color(0xFF58A6FF),
+                            inactiveTrackColor = PillDark
+                        ),
+                        modifier = Modifier.weight(1f).padding(horizontal = 6.dp).height(26.dp)
+                    )
+                    SmallRoundBtn("+5") {
+                        tempoPct = (tempoPct + 0.05f).coerceIn(0.5f, 1.5f)
+                        NativePlayer.setTempo(tempoPct * 100f)
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SmallRoundBtn("-1") {
+                        pitchSemi = (pitchSemi - 1f).coerceIn(-12f, 12f)
+                        NativePlayer.setPitch(pitchSemi)
+                    }
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "${if (pitchSemi > 0) "+" else ""}${pitchSemi.toInt()} st",
+                        color = Color(0xFFC9D1D9),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
+                        modifier = Modifier.width(44.dp)
+                    )
+                    Slider(
+                        value = pitchSemi,
+                        onValueChange = {
+                            pitchSemi = it
+                            NativePlayer.setPitch(it)
+                        },
+                        valueRange = -12f..12f,
+                        colors = SliderDefaults.colors(
+                            thumbColor = Color(0xFFA371F7),
+                            activeTrackColor = Color(0xFFA371F7),
+                            inactiveTrackColor = PillDark
+                        ),
+                        modifier = Modifier.weight(1f).padding(horizontal = 6.dp).height(26.dp)
+                    )
+                    SmallRoundBtn("+1") {
+                        pitchSemi = (pitchSemi + 1f).coerceIn(-12f, 12f)
+                        NativePlayer.setPitch(pitchSemi)
+                    }
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        // 4. Lista Tracce Stems collegata a player_set_mute / player_set_solo / player_set_gain
+        LazyColumn(modifier = Modifier.weight(1f)) {
+            itemsIndexed(stems) { listIdx, stem ->
+                StemCard(
+                    name = stem.name,
+                    enabled = stem.enabled,
+                    solo = stem.solo,
+                    volume = stem.volume,
+                    accentColor = StemPalette[stem.name] ?: Color(0xFF58A6FF),
+                    hasScore = stem.hasScore,
+                    onToggleEnabled = { isEnabled ->
+                        stems[listIdx] = stem.copy(enabled = isEnabled)
+                        NativePlayer.setMute(stem.index, !isEnabled)
+                    },
+                    onToggleSolo = {
+                        val newSolo = !stem.solo
+                        stems[listIdx] = stem.copy(solo = newSolo)
+                        NativePlayer.setSolo(stem.index, newSolo)
+                    },
+                    onOpenScore = { },
+                    onVolumeChange = { newVol ->
+                        stems[listIdx] = stem.copy(volume = newVol)
+                        NativePlayer.setGain(stem.index, newVol)
+                    }
+                )
+            }
+        }
+    }
+}
+@Composable
+private fun SmallRoundBtn(label: String, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = PillDark,
+        modifier = Modifier.size(32.dp)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Text(label, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}

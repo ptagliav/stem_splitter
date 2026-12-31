@@ -1,10 +1,24 @@
 #include "proc_silent.h"
+#ifndef __ANDROID__
 #include <glib.h>
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-#ifdef _WIN32
+#if defined(__ANDROID__)
+
+bool proc_run_silent(char *const *argv, char *out_buf, int out_sz,
+                     int *out_exit) {
+  (void)argv;
+  if (out_buf && out_sz > 0)
+    out_buf[0] = '\0';
+  if (out_exit)
+    *out_exit = -1;
+  return false;
+}
+
+#elif defined(_WIN32)
 #include <windows.h>
 
 static void build_win_cmdline(char *const *argv, char *cmd, size_t max_len) {

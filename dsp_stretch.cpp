@@ -1,5 +1,9 @@
 #include "dsp_stretch.h"
+#ifdef __ANDROID__
+#include <SoundTouch.h>
+#else
 #include <soundtouch/SoundTouch.h>
+#endif
 
 static soundtouch::SoundTouch st;
 
