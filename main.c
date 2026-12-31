@@ -386,10 +386,16 @@ static int run_beats_only(const char *model_arg, const char *song_dir,
   OrtSessionOptions *opts;
   check(g_ort->CreateSessionOptions(&opts));
 #ifdef __ANDROID__
-  check(g_ort->SetIntraOpNumThreads(opts, 1));
+  check(g_ort->SetIntraOpNumThreads(opts, 2));
   check(g_ort->SetInterOpNumThreads(opts, 1));
-  check(g_ort->SetSessionGraphOptimizationLevel(opts, ORT_DISABLE_ALL));
+  check(g_ort->SetSessionGraphOptimizationLevel(opts, ORT_ENABLE_BASIC));
   check(g_ort->AddSessionConfigEntry(opts, "session.use_device_allocator_for_initializers", "1"));
+  check(g_ort->AddSessionConfigEntry(opts, "session.memory.enable_memory_arena_shrinkage", "cpu:0"));
+  check(g_ort->AddSessionConfigEntry(opts, "session.set_denormal_as_zero", "1"));
+  const char *xnn_keys[1] = {"intra_op_num_threads"};
+  const char *xnn_vals[1] = {"2"};
+  OrtStatus *xst = g_ort->SessionOptionsAppendExecutionProvider(opts, "XNNPACK", xnn_keys, xnn_vals, 1);
+  if (xst) g_ort->ReleaseStatus(xst);
 #else
   check(g_ort->SetIntraOpNumThreads(opts, 4));
   check(g_ort->SetSessionGraphOptimizationLevel(opts, ORT_ENABLE_BASIC));

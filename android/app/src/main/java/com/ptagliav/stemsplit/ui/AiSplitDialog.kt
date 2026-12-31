@@ -88,6 +88,8 @@ fun AiSplitDialog(
 
                     withContext(Dispatchers.Main) { statusMsg = "Separazione AI in corso..." }
 
+                    NativePlayer.unload()
+                    System.gc()
                     val res = NativePlayer.separateWav(
                         modelFile.absolutePath, tmpWav.absolutePath, outDir.absolutePath
                     ) { done, total ->
