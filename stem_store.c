@@ -1,6 +1,4 @@
-#ifndef __ANDROID__
 #include "library.h"
-#endif
 #include "metro_gen.h"
 #include "player.h"
 #include "stem_store.h"

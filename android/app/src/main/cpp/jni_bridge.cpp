@@ -3,9 +3,34 @@
 #include <vector>
 #include <android/log.h>
 
+#include <cstdio>
+#include <cstring>
 extern "C" {
 #include "player.h"
+#include "library.h"
 }
+
+extern "C" void library_get_meta(const char *folder, SongMeta *meta) {
+    if (!meta) return;
+    memset(meta, 0, sizeof(SongMeta));
+    if (!folder) return;
+    char path[1024];
+    snprintf(path, sizeof(path), "%s/meta.txt", folder);
+    FILE *f = fopen(path, "r");
+    if (!f) return;
+    char line[256];
+    while (fgets(line, sizeof(line), f)) {
+        line[strcspn(line, "\r\n")] = 0;
+        if (strncmp(line, "title=", 6) == 0) strncpy(meta->title, line + 6, sizeof(meta->title) - 1);
+        else if (strncmp(line, "author=", 7) == 0) strncpy(meta->author, line + 7, sizeof(meta->author) - 1);
+        else if (strncmp(line, "band=", 5) == 0) strncpy(meta->band, line + 5, sizeof(meta->band) - 1);
+        else if (strncmp(line, "genre=", 6) == 0) strncpy(meta->genre, line + 6, sizeof(meta->genre) - 1);
+        else if (strncmp(line, "bpm=", 4) == 0) strncpy(meta->bpm, line + 4, sizeof(meta->bpm) - 1);
+        else if (strncmp(line, "key=", 4) == 0) strncpy(meta->key, line + 4, sizeof(meta->key) - 1);
+    }
+    fclose(f);
+}
+
 
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "StemSplitNative", __VA_ARGS__)
 
