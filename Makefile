@@ -42,7 +42,7 @@ else
     CLI_LDFLAGS = $(GTK_LIBS) -L/usr/lib/aarch64-linux-gnu -L/usr/lib/x86_64-linux-gnu -lsndfile -ldl -lpthread -lm
     GUI_LDFLAGS = -L/usr/lib/aarch64-linux-gnu -L/usr/lib/x86_64-linux-gnu -lsndfile $(ST_LIBS) -ldl -lpthread -lm
     ORT_INC = -I/usr/local/include
-    ORT_LIB = -L/usr/local/lib -lonnxruntime
+    ORT_LIB = -L/usr/local/lib -lonnxruntime -Wl,-rpath,/usr/lib
 endif
 
 CLI_BIN = stem_splitter$(EXT)
