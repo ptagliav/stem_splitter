@@ -148,6 +148,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+      - name: Download Native Dependencies
+        run: |
+          mkdir -p android/app/third_party
+          MVN=repo1.maven.org
+          GH=github.com
+          DEB=deb.debian.org
+          curl -fL https://$MVN/maven2/com/microsoft/onnxruntime/onnxruntime-android/1.20.0/onnxruntime-android-1.20.0.aar -o /tmp/ort.aar
+          unzip -q /tmp/ort.aar -d android/app/third_party/ort
+          curl -fL http://$DEB/debian/pool/main/s/soundtouch/soundtouch_2.3.2+ds1.orig.tar.xz -o /tmp/st.tar.xz
+          tar -xJf /tmp/st.tar.xz -C android/app/third_party
+          curl -fL https://$GH/libsndfile/libsndfile/releases/download/1.2.2/libsndfile-1.2.2.tar.xz -o /tmp/snd.tar.xz
+          tar -xJf /tmp/snd.tar.xz -C android/app/third_party
+          mv android/app/third_party/libsndfile-1.2.2 android/app/third_party/libsndfile
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -156,14 +169,13 @@ jobs:
         run: |
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses >/dev/null || true
           $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;27.0.12077973" "cmake;3.22.1"
-      - name: Setup Gradle Wrapper
-        run: |
-          cd android
-          gradle wrapper --gradle-version 8.10.2
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
       - name: Build Android APK
         run: |
           cd android
-          ./gradlew assembleDebug
+          gradle assembleDebug
           cp app/build/outputs/apk/debug/app-debug.apk ../stem-splitter-android.apk
       - uses: actions/upload-artifact@v7
         with:
