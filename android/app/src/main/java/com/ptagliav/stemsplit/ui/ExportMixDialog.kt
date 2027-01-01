@@ -1,5 +1,6 @@
 package com.ptagliav.stemsplit.ui
 
+import android.media.MediaScannerConnection
 import android.os.Environment
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
@@ -110,7 +111,7 @@ fun ExportMixDialog(
                         }
                         withContext(Dispatchers.Main) {
                             exporting = false
-                            statusMsg = if (ok) "Esportato in Music/StemSplitExports/!" else "Errore esportazione formato selezionato"
+                            if (ok) { MediaScannerConnection.scanFile(context, arrayOf(expDir.absolutePath), null, null); statusMsg = "Esportato in Music/StemSplitExports/!" } else { statusMsg = "Errore esportazione formato selezionato" }
                         }
                     }
                 }

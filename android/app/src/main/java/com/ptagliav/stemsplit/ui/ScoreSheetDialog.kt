@@ -1,6 +1,9 @@
 package com.ptagliav.stemsplit.ui
 
+import android.content.Intent
+import android.media.MediaScannerConnection
 import android.os.Environment
+import androidx.core.content.FileProvider
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
@@ -45,6 +48,7 @@ fun ScoreSheetDialog(
     var analyzing by remember { mutableStateOf(true) }
     var statusText by remember { mutableStateOf("Trascrizione AI e calcolo spartito in corso...") }
     var exportBanner by remember { mutableStateOf("") }
+    var lastExportedFile by remember { mutableStateOf<File?>(null) }
     var rhythmMode by remember { mutableStateOf(false) }
     var scoreData by remember { mutableStateOf(IntArray(0)) }
     var currentSixteenth by remember { mutableIntStateOf(0) }
@@ -133,7 +137,7 @@ fun ScoreSheetDialog(
                                     val outFile = File(expDir, "${stemName.lowercase()}_${System.currentTimeMillis() % 10000}.pdf")
                                     val ok = com.ptagliav.stemsplit.ScorePdfExporter.exportToPdf(outFile, stemName, stemName, stemIndex, scoreData)
                                     withContext(Dispatchers.Main) {
-                                        exportBanner = if (ok) "Salvato PDF: Music/StemSplitExports/${outFile.name}" else "Errore export PDF"
+                                        if (ok) { MediaScannerConnection.scanFile(context, arrayOf(outFile.absolutePath), null, null); lastExportedFile = outFile; exportBanner = "Salvato PDF: ${outFile.name}" } else { exportBanner = "Errore export PDF" }
                                     }
                                 }
                             },
@@ -147,7 +151,7 @@ fun ScoreSheetDialog(
                                     val outFile = File(expDir, "${stemName.lowercase()}_${System.currentTimeMillis() % 10000}.musicxml")
                                     val ok = NativePlayer.exportScoreMxml(stemIndex, outFile.absolutePath, rhythmMode)
                                     withContext(Dispatchers.Main) {
-                                        exportBanner = if (ok) "Salvato XML: Music/StemSplitExports/${outFile.name}" else "Errore export MusicXML"
+                                        if (ok) { MediaScannerConnection.scanFile(context, arrayOf(outFile.absolutePath), null, null); lastExportedFile = outFile; exportBanner = "Salvato XML: ${outFile.name}" } else { exportBanner = "Errore export MusicXML" }
                                     }
                                 }
                             },
@@ -196,7 +200,27 @@ fun ScoreSheetDialog(
 
                 if (exportBanner.isNotEmpty()) {
                     Spacer(Modifier.height(4.dp))
-                    Text(exportBanner, color = PlayGreen, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(exportBanner, color = PlayGreen, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        lastExportedFile?.let { file ->
+                            Surface(
+                                onClick = {
+                                    try {
+                                        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                                        val mime = if (file.extension == "pdf") "application/pdf" else "application/vnd.recordare.musicxml+xml"
+                                        val intent = Intent(Intent.ACTION_VIEW).apply {
+                                            setDataAndType(uri, mime)
+                                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                        }
+                                        context.startActivity(Intent.createChooser(intent, "Apri spartito con..."))
+                                    } catch (_: Exception) { }
+                                },
+                                color = Color(0xFF1F6FEB), shape = RoundedCornerShape(6.dp)
+                            ) {
+                                Text("APRI / CONDIVIDI", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                            }
+                        }
+                    }
                 }
 
                 Spacer(Modifier.height(6.dp))
