@@ -256,7 +256,7 @@ fun MainScreen(statusText: String) {
             onDismissRequest = { showAbout = false },
             containerColor = CardDark,
             title = {
-                Text("Stem Split • v1.8.0", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("Stem Split • v1.9.0", color = Color.White, fontWeight = FontWeight.Bold)
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
