@@ -118,8 +118,25 @@ fun EditLyricsDialog(folderPath: String, onDismiss: () -> Unit, onSaved: () -> U
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(color = BgDark, shape = RoundedCornerShape(16.dp), border = BorderStroke(1.5.dp, Color(0xFF58A6FF)), modifier = Modifier.fillMaxSize().padding(14.dp)) {
             Column(modifier = Modifier.fillMaxSize().padding(14.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                    Text("Cerca & Modifica Testo (.LRC)", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                val saveLrcAction = {
+                    if (folderPath.isBlank()) {
+                        statusMsg = "Carica prima un brano con APRI!"
+                    } else {
+                        try {
+                            dir.mkdirs()
+                            lrcFile.writeText(lrcText)
+                            NativePlayer.loadLyricsText()
+                            onSaved()
+                        } catch (e: Exception) {
+                            statusMsg = "Permesso scrittura negato: abilita Accesso a tutti i file nelle Impostazioni Android (${e.message})"
+                        }
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    Text("Cerca & Modifica Testo (.LRC)", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Surface(onClick = { saveLrcAction() }, color = PlayGreen, shape = RoundedCornerShape(8.dp)) {
+                        Text("SALVA", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+                    }
                     Surface(onClick = onDismiss, color = PillDark, shape = RoundedCornerShape(8.dp)) {
                         Text("CHIUDI", color = Color(0xFFC9D1D9), fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
                     }
@@ -162,15 +179,9 @@ fun EditLyricsDialog(folderPath: String, onDismiss: () -> Unit, onSaved: () -> U
                 OutlinedTextField(value = lrcText, onValueChange = { lrcText = it }, label = { Text("Contenuto testo / timestamp [mm:ss.xx]") }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White), modifier = Modifier.weight(1f).fillMaxWidth())
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
-                    Button(enabled = dir.exists() && dir.isDirectory, colors = ButtonDefaults.buttonColors(containerColor = PlayGreen), onClick = {
-                        try {
-                            lrcFile.writeText(lrcText)
-                            NativePlayer.loadLyricsText()
-                            onSaved()
-                        } catch (e: Exception) {
-                            statusMsg = "Errore salvataggio (abilita accesso file): ${e.message}"
-                        }
-                    }) { Text("SALVA TESTO NEL BRANO", fontWeight = FontWeight.Bold) }
+                    Button(colors = ButtonDefaults.buttonColors(containerColor = PlayGreen), onClick = { saveLrcAction() }) {
+                        Text("SALVA TESTO NEL BRANO", fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }
