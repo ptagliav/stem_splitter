@@ -1,5 +1,6 @@
 package com.ptagliav.stemsplit.ui
 
+import android.app.Activity
 import android.net.Uri
 import android.os.Environment
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -15,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -61,8 +63,12 @@ fun MainScreen(statusText: String) {
     var showLibrary by remember { mutableStateOf(false) }
     var showExport by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
+    var showMenu by remember { mutableStateOf(false) }
+    var showEditMeta by remember { mutableStateOf(false) }
+    var showEditLyrics by remember { mutableStateOf(false) }
     var isLoadingSong by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val ctx = LocalContext.current
 
     // Allinea gli indici (0..5) all'ordine definito nel tuo player.c
     fun buildActiveStems(): List<StemState> {
@@ -251,6 +257,29 @@ fun MainScreen(statusText: String) {
         )
     }
 
+    if (showEditMeta) {
+        EditMetaDialog(
+            folderPath = NativePlayer.getActiveFolder(),
+            onDismiss = { showEditMeta = false },
+            onSaved = {
+                showEditMeta = false
+                val active = NativePlayer.getActiveFolder()
+                if (active.isNotEmpty()) openSplitSongFolder(active)
+            }
+        )
+    }
+
+    if (showEditLyrics) {
+        EditLyricsDialog(
+            folderPath = NativePlayer.getActiveFolder(),
+            onDismiss = { showEditLyrics = false },
+            onSaved = {
+                showEditLyrics = false
+                showLyrics = true
+            }
+        )
+    }
+
     if (showAbout) {
         AlertDialog(
             onDismissRequest = { showAbout = false },
@@ -375,47 +404,45 @@ fun MainScreen(statusText: String) {
                 )
             }
 
-            Surface(
-                onClick = { showAbout = true },
-                color = CardDark.copy(alpha = 0.85f),
-                shape = CircleShape,
-                modifier = Modifier.align(Alignment.TopEnd).size(28.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text("i", color = Color(0xFF58A6FF), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Box(modifier = Modifier.align(Alignment.TopEnd)) {
+                Surface(
+                    onClick = { showMenu = true },
+                    color = CardDark.copy(alpha = 0.90f),
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.size(34.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text("☰", color = Color(0xFF58A6FF), fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
-            }
-
-            Surface(
-                onClick = { showAbout = true },
-                color = CardDark.copy(alpha = 0.85f),
-                shape = CircleShape,
-                modifier = Modifier.align(Alignment.TopEnd).size(28.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text("i", color = Color(0xFF58A6FF), fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                }
-            }
-
-            Surface(
-                onClick = { showAbout = true },
-                color = CardDark.copy(alpha = 0.85f),
-                shape = CircleShape,
-                modifier = Modifier.align(Alignment.TopEnd).size(28.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text("i", color = Color(0xFF58A6FF), fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                }
-            }
-
-            Surface(
-                onClick = { showAbout = true },
-                color = CardDark.copy(alpha = 0.85f),
-                shape = CircleShape,
-                modifier = Modifier.align(Alignment.TopEnd).size(28.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text("i", color = Color(0xFF58A6FF), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                DropdownMenu(
+                    expanded = showMenu,
+                    onDismissRequest = { showMenu = false },
+                    containerColor = CardDark
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("Modifica Dati Brano", color = Color.White, fontSize = 14.sp) },
+                        onClick = { showMenu = false; showEditMeta = true }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Cerca / Modifica Testo (.LRC)", color = Color.White, fontSize = 14.sp) },
+                        onClick = { showMenu = false; showEditLyrics = true }
+                    )
+                    HorizontalDivider(color = BorderInactive)
+                    DropdownMenuItem(
+                        text = { Text("Versione e Credits", color = Color(0xFF58A6FF), fontSize = 14.sp) },
+                        onClick = { showMenu = false; showAbout = true }
+                    )
+                    HorizontalDivider(color = BorderInactive)
+                    DropdownMenuItem(
+                        text = { Text("Esci", color = Color(0xFFF85149), fontSize = 14.sp, fontWeight = FontWeight.Bold) },
+                        onClick = {
+                            showMenu = false
+                            NativePlayer.stop()
+                            NativePlayer.unload()
+                            (ctx as? Activity)?.finishAffinity()
+                        }
+                    )
                 }
             }
 
