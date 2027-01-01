@@ -172,15 +172,32 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.10.2'
-      - name: Build Android APK
+      - name: Build Signed Android Release (AAB + APK)
+        env:
+          PLAY_KEYSTORE_BASE64: ${{ secrets.PLAY_KEYSTORE_BASE64 }}
+          PLAY_KEYSTORE_PASS: ${{ secrets.PLAY_KEYSTORE_PASS }}
+          PLAY_KEY_ALIAS: ${{ secrets.PLAY_KEY_ALIAS }}
+          PLAY_KEY_PASS: ${{ secrets.PLAY_KEY_PASS }}
         run: |
           cd android
-          gradle assembleDebug
-          cp app/build/outputs/apk/debug/app-debug.apk ../stem-splitter-android.apk
+          if [ -n "$PLAY_KEYSTORE_BASE64" ]; then
+            echo "$PLAY_KEYSTORE_BASE64" | base64 -d > /tmp/upload-keystore.jks
+            export PLAY_KEYSTORE_PATH=/tmp/upload-keystore.jks
+            gradle bundleRelease assembleRelease
+            cp app/build/outputs/bundle/release/app-release.aab ../stem-splitter-play-store.aab
+            cp app/build/outputs/apk/release/app-release.apk ../stem-splitter-android.apk
+            rm -f /tmp/upload-keystore.jks
+          else
+            gradle bundleDebug assembleDebug
+            cp app/build/outputs/bundle/debug/app-debug.aab ../stem-splitter-play-store.aab
+            cp app/build/outputs/apk/debug/app-debug.apk ../stem-splitter-android.apk
+          fi
       - uses: actions/upload-artifact@v7
         with:
           name: android-apk
-          path: stem-splitter-android.apk
+          path: |
+            stem-splitter-android.apk
+            stem-splitter-play-store.aab
 
   release:
     name: Create Release
