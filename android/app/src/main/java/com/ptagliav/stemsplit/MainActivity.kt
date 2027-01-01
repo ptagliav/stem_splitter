@@ -35,11 +35,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun requestStoragePermissionOnce() {
-        val prefs = getSharedPreferences("stemsplit_prefs", MODE_PRIVATE)
-        if (prefs.getBoolean("asked_storage_perm", false)) return
-        prefs.edit().putBoolean("asked_storage_perm", true).apply()
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_AUDIO) != PackageManager.PERMISSION_GRANTED) {
                 ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.READ_MEDIA_AUDIO), 101)
             }

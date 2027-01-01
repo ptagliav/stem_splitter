@@ -45,10 +45,12 @@ private fun scanSplitSongs(rootDirs: List<File>): List<SplitSongItem> {
             val has6 = File(d, "guitar.wav").isFile || File(d, "piano.wav").isFile
             val metaFile = File(d, "meta.txt")
             var metaStr = if (has6) "6 Stems" else "4 Stems"
-            if (metaFile.isFile) {
-                val lines = metaFile.readLines().take(3).filter { it.isNotBlank() }
-                if (lines.isNotEmpty()) metaStr += " • " + lines.joinToString(" | ")
-            }
+            try {
+                if (metaFile.isFile) {
+                    val lines = metaFile.readLines().take(3).filter { it.isNotBlank() }
+                    if (lines.isNotEmpty()) metaStr += " • " + lines.joinToString(" | ")
+                }
+            } catch (_: Exception) { }
             found.add(SplitSongItem(d.name, canon, if (has6) 6 else 4, metaStr))
             return
         }
