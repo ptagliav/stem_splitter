@@ -1,5 +1,6 @@
 package com.ptagliav.stemsplit.ui
 
+import android.os.Environment
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
@@ -23,6 +24,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.ptagliav.stemsplit.NativePlayer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
@@ -39,8 +41,10 @@ fun ScoreSheetDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var analyzing by remember { mutableStateOf(true) }
     var statusText by remember { mutableStateOf("Trascrizione AI e calcolo spartito in corso...") }
+    var exportBanner by remember { mutableStateOf("") }
     var rhythmMode by remember { mutableStateOf(false) }
     var scoreData by remember { mutableStateOf(IntArray(0)) }
     var currentSixteenth by remember { mutableIntStateOf(0) }
@@ -113,14 +117,43 @@ fun ScoreSheetDialog(
             Column(modifier = Modifier.fillMaxSize().padding(14.dp)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "♫ SPARTITO: ${stemName.uppercase()}",
-                        color = accentColor, fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                        text = "♫ ${stemName.uppercase()}",
+                        color = accentColor, fontSize = 15.sp, fontWeight = FontWeight.Bold,
                         modifier = Modifier.weight(1f)
                     )
+                    if (!analyzing && totalSixteenths > 0) {
+                        Surface(
+                            onClick = {
+                                scope.launch(Dispatchers.IO) {
+                                    val expDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "StemSplitExports").apply { mkdirs() }
+                                    val outFile = File(expDir, "${stemName.lowercase()}_${System.currentTimeMillis() % 10000}.pdf")
+                                    val ok = NativePlayer.exportScorePdf(stemIndex, outFile.absolutePath, rhythmMode)
+                                    withContext(Dispatchers.Main) {
+                                        exportBanner = if (ok) "Salvato PDF: Music/StemSplitExports/${outFile.name}" else "Errore export PDF"
+                                    }
+                                }
+                            },
+                            color = Color(0xFFDA3633), shape = RoundedCornerShape(8.dp)
+                        ) { Text("PDF", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) }
+
+                        Surface(
+                            onClick = {
+                                scope.launch(Dispatchers.IO) {
+                                    val expDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "StemSplitExports").apply { mkdirs() }
+                                    val outFile = File(expDir, "${stemName.lowercase()}_${System.currentTimeMillis() % 10000}.musicxml")
+                                    val ok = NativePlayer.exportScoreMxml(stemIndex, outFile.absolutePath, rhythmMode)
+                                    withContext(Dispatchers.Main) {
+                                        exportBanner = if (ok) "Salvato XML: Music/StemSplitExports/${outFile.name}" else "Errore export MusicXML"
+                                    }
+                                }
+                            },
+                            color = Color(0xFF8957E5), shape = RoundedCornerShape(8.dp)
+                        ) { Text("MusicXML", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) }
+                    }
                     if (stemIndex == 4 || stemIndex == 5) {
                         Surface(
                             onClick = { rhythmMode = !rhythmMode },
@@ -130,7 +163,7 @@ fun ScoreSheetDialog(
                             Text(
                                 text = if (rhythmMode) "RHYTHM" else "LEAD",
                                 color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)
                             )
                         }
                     }
@@ -140,9 +173,9 @@ fun ScoreSheetDialog(
                         shape = RoundedCornerShape(8.dp)
                     ) {
                         Text(
-                            text = if (autoFollow) "AUTO-SCROLL" else "MANUALE",
+                            text = if (autoFollow) "AUTO" else "MAN",
                             color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)
                         )
                     }
                     Surface(
@@ -152,27 +185,27 @@ fun ScoreSheetDialog(
                     ) {
                         Text(
                             text = if (isPlaying) "STOP" else "PLAY",
-                            color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
-                        )
-                    }
-                    Surface(onClick = onDismiss, color = PillDark, shape = RoundedCornerShape(8.dp)) {
-                        Text(
-                            text = "CHIUDI", color = Color(0xFFC9D1D9), fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                            color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                         )
                     }
+                    Surface(onClick = onDismiss, color = PillDark, shape = RoundedCornerShape(8.dp)) {
+                        Text("CHIUDI", color = Color(0xFFC9D1D9), fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+                    }
                 }
 
-                Spacer(Modifier.height(8.dp))
+                if (exportBanner.isNotEmpty()) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(exportBanner, color = PlayGreen, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
+
+                Spacer(Modifier.height(6.dp))
 
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Surface(
                         onClick = { autoFollow = false; pageOffsetBars = (pageOffsetBars - 4).coerceAtLeast(0) },
                         color = PillDark, shape = RoundedCornerShape(8.dp)
-                    ) {
-                        Text("< BATTUTE", color = Color.White, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
-                    }
+                    ) { Text("< BATTUTE", color = Color.White, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)) }
                     Text(
                         text = "Battute ${pageOffsetBars + 1} - ${(pageOffsetBars + 4).coerceAtMost(totalBars)} / $totalBars",
                         color = Color(0xFFC9D1D9), fontSize = 12.sp, fontWeight = FontWeight.SemiBold
@@ -180,12 +213,10 @@ fun ScoreSheetDialog(
                     Surface(
                         onClick = { autoFollow = false; if (pageOffsetBars + 4 < totalBars) pageOffsetBars += 4 },
                         color = PillDark, shape = RoundedCornerShape(8.dp)
-                    ) {
-                        Text("BATTUTE >", color = Color.White, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
-                    }
+                    ) { Text("BATTUTE >", color = Color.White, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)) }
                 }
 
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(6.dp))
 
                 Surface(
                     color = CardDark,
@@ -210,23 +241,21 @@ fun ScoreSheetDialog(
                             val w = size.width
                             val h = size.height
                             val lineGap = 17.dp.toPx()
-                            val staffTop1 = h * 0.18f
-                            val staffTop2 = h * 0.56f
+                            val staffTop1 = h * 0.20f
+                            val staffTop2 = h * 0.58f
                             val leftMargin = 54.dp.toPx()
                             val notesWidth = w - leftMargin
                             val lineColor = Color(0xFF6E7681)
                             val barColor = Color(0xFFA3B3BC)
 
-                            // 5 righi pentagramma superiore
                             for (r in 0 until 5) {
                                 val y = staffTop1 + r * lineGap
                                 drawLine(lineColor, Offset(0f, y), Offset(w, y), strokeWidth = 3.2f)
                             }
 
-                            // Disegna Chiave di Fa (Basso) / Chiave di Violino / Percussioni a sinistra
                             fun drawBassClef(topY: Float) {
                                 val cx = 18.dp.toPx()
-                                val cy = topY + lineGap // 2° rigo dall'alto = Fa3
+                                val cy = topY + lineGap
                                 drawCircle(Color.White, radius = 6f, center = Offset(cx, cy))
                                 val p = Path().apply {
                                     moveTo(cx, cy)
@@ -250,9 +279,8 @@ fun ScoreSheetDialog(
                                 textAlign = android.graphics.Paint.Align.CENTER
                             }
 
-                            if (isBass) {
-                                drawBassClef(staffTop1)
-                            } else if (isDrums) {
+                            if (isBass) drawBassClef(staffTop1)
+                            else if (isDrums) {
                                 drawRect(Color.White, topLeft = Offset(16.dp.toPx(), staffTop1 + lineGap), size = androidx.compose.ui.geometry.Size(5f, 2 * lineGap))
                                 drawRect(Color.White, topLeft = Offset(26.dp.toPx(), staffTop1 + lineGap), size = androidx.compose.ui.geometry.Size(5f, 2 * lineGap))
                             } else {
@@ -271,47 +299,138 @@ fun ScoreSheetDialog(
                                     val y = staffTop2 + s * (lineGap * 1.15f)
                                     drawLine(lineColor, Offset(0f, y), Offset(w, y), strokeWidth = 3.2f)
                                 }
-val midTabY = staffTop2 + ((numStrings - 1) * lineGap * 1.15f) * 0.5f
-drawContext.canvas.nativeCanvas.drawText("T", 22.dp.toPx(), midTabY - 12f, tabLabelPaint)
-drawContext.canvas.nativeCanvas.drawText("A", 22.dp.toPx(), midTabY + 5f, tabLabelPaint)
-drawContext.canvas.nativeCanvas.drawText("B", 22.dp.toPx(), midTabY + 22f, tabLabelPaint)
+                                val midTabY = staffTop2 + ((numStrings - 1) * lineGap * 1.15f) * 0.5f
+                                drawContext.canvas.nativeCanvas.drawText("T", 22.dp.toPx(), midTabY - 12f, tabLabelPaint)
+                                drawContext.canvas.nativeCanvas.drawText("A", 22.dp.toPx(), midTabY + 5f, tabLabelPaint)
+                                drawContext.canvas.nativeCanvas.drawText("B", 22.dp.toPx(), midTabY + 22f, tabLabelPaint)
+                            }
+
+                            val start16 = pageOffsetBars * 16
+                            val visible16 = 64
+                            val stepW = notesWidth / visible16.toFloat()
+
+                            val textPaint = android.graphics.Paint().apply {
+                                color = android.graphics.Color.WHITE
+                                textSize = 15.sp.toPx()
+                                isFakeBoldText = true
+                                isAntiAlias = true
+                                textAlign = android.graphics.Paint.Align.CENTER
+                            }
+                            val chordPaint = android.graphics.Paint().apply {
+                                color = android.graphics.Color.parseColor("#58A6FF")
+                                textSize = 18.sp.toPx()
+                                isFakeBoldText = true
+                                isAntiAlias = true
+                            }
+
+                            for (b in 0..4) {
+                                val bx = leftMargin + b * 16 * stepW
+                                val bottomY = if (isPiano || hasTab) staffTop2 + 4 * lineGap else staffTop1 + 4 * lineGap
+                                drawLine(barColor, Offset(bx, staffTop1), Offset(bx, bottomY), strokeWidth = 3.5f)
+                                if (b < 4 && (stemIndex == 4 || stemIndex == 5)) {
+                                    val hbIdx = (pageOffsetBars + b) * 2
+                                    val c1 = NativePlayer.getScoreChord(stemIndex, hbIdx)
+                                    if (c1.isNotEmpty()) drawContext.canvas.nativeCanvas.drawText(c1, bx + 8f, staffTop1 - 18f, chordPaint)
+                                    val c2 = NativePlayer.getScoreChord(stemIndex, hbIdx + 1)
+                                    if (c2.isNotEmpty()) drawContext.canvas.nativeCanvas.drawText(c2, bx + 8 * stepW + 8f, staffTop1 - 18f, chordPaint)
+                                }
+                            }
+
+                            if (currentSixteenth in start16 until (start16 + visible16)) {
+                                val cx = leftMargin + (currentSixteenth - start16 + 0.5f) * stepW
+                                val bottomY = if (isPiano || hasTab) staffTop2 + 4 * lineGap + 12f else staffTop1 + 4 * lineGap + 12f
+                                drawLine(PlayGreen, Offset(cx, staffTop1 - 24f), Offset(cx, bottomY), strokeWidth = 3.5f)
+                            }
+
+                            val midLine1 = staffTop1 + 2 * lineGap
+                            val midLine2 = staffTop2 + 2 * lineGap
+                            val stemH = lineGap * 2.4f
+
+                            // Helper per disegnare i tagli addizionali (stanghettine orizzontali sopra/sotto il pentagramma)
+                            fun drawLedgerLines(nx: Float, step: Int, midY: Float) {
+                                if (step >= 6) {
+                                    var st = 6
+                                    while (st <= step) {
+                                        val ly = midY - st * (lineGap * 0.5f)
+                                        drawLine(lineColor, Offset(nx - 14f, ly), Offset(nx + 14f, ly), strokeWidth = 3f)
+                                        st += 2
+                                    }
+                                } else if (step <= -6) {
+                                    var st = -6
+                                    while (st >= step) {
+                                        val ly = midY - st * (lineGap * 0.5f)
+                                        drawLine(lineColor, Offset(nx - 14f, ly), Offset(nx + 14f, ly), strokeWidth = 3f)
+                                        st -= 2
+                                    }
+                                }
+                            }
+
+                            // Analizza raggruppamenti per beat (ogni 4 sedicesimi) per riunire note della stessa durata (1/8 o 1/16)
+                            val beamedGroup = IntArray(visible16) { -1 } // groupId se raggruppata
+                            val groupDur = IntArray(visible16) { 0 }
+                            val groupUp = BooleanArray(visible16) { true }
+                            val groupBeamY = FloatArray(visible16) { 0f }
+
+                            if (!isDrums) {
+                                for (beat in 0 until 16) {
+val bStart = beat * 4
+val notesInBeat = mutableListOf()
+for (j in 0 until 4) {
+val k = bStart + j
+val idx = start16 + k
+if (idx >= totalSixteenths) break
+val base = idx * 8
+if (scoreData[base + 0] == 1 && scoreData[base + 7] > 0) {
+notesInBeat.add(k)
 }
-val start16 = pageOffsetBars * 16
-val visible16 = 64
-val stepW = notesWidth / visible16.toFloat()
-val textPaint = android.graphics.Paint().apply {
-color = android.graphics.Color.WHITE
-textSize = 15.sp.toPx()
-isFakeBoldText = true
-isAntiAlias = true
-textAlign = android.graphics.Paint.Align.CENTER
 }
-val chordPaint = android.graphics.Paint().apply {
-color = android.graphics.Color.parseColor("#58A6FF")
-textSize = 18.sp.toPx()
-isFakeBoldText = true
-isAntiAlias = true
+// Raggruppa sequenze contigue nella stessa pulsazione con uguale durata (1 o 2 sedicesimi)
+var m = 0
+while (m < notesInBeat.size) {
+val k0 = notesInBeat[m]
+val d0 = scoreData[(start16 + k0) * 8 + 1]
+if (d0 == 1 || d0 == 2) {
+var endM = m
+while (endM + 1 < notesInBeat.size &&
+scoreData[(start16 + notesInBeat[endM + 1]) * 8 + 1] == d0) {
+endM++
 }
-for (b in 0..4) {
-val bx = leftMargin + b * 16 * stepW
-val bottomY = if (isPiano || hasTab) staffTop2 + 4 * lineGap else staffTop1 + 4 * lineGap
-drawLine(barColor, Offset(bx, staffTop1), Offset(bx, bottomY), strokeWidth = 3.5f)
-if (b < 4 && (stemIndex == 4 || stemIndex == 5)) {
-val hbIdx = (pageOffsetBars + b) * 2
-val c1 = NativePlayer.getScoreChord(stemIndex, hbIdx)
-if (c1.isNotEmpty()) drawContext.canvas.nativeCanvas.drawText(c1, bx + 8f, staffTop1 - 18f, chordPaint)
-val c2 = NativePlayer.getScoreChord(stemIndex, hbIdx + 1)
-if (c2.isNotEmpty()) drawContext.canvas.nativeCanvas.drawText(c2, bx + 8 * stepW + 8f, staffTop1 - 18f, chordPaint)
+if (endM > m) {
+var avgStep = 0
+var minNy = Float.MAX_VALUE
+var maxNy = -Float.MAX_VALUE
+for (q in m..endM) {
+val stp = scoreData[(start16 + notesInBeat[q]) * 8 + 2]
+avgStep += stp
+val ny = midLine1 - stp * (lineGap * 0.5f)
+if (ny < minNy) minNy = ny
+if (ny > maxNy) maxNy = ny
+}
+val up = (avgStep / (endM - m + 1)) < 0
+val beamY = if (up) (minNy - stemH) else (maxNy + stemH)
+for (q in m..endM) {
+val kq = notesInBeat[q]
+beamedGroup[kq] = k0
+groupDur[kq] = d0
+groupUp[kq] = up
+groupBeamY[kq] = beamY
+}
+// Disegna la travatura orizzontale che riunisce il gruppo
+val xFirst = leftMargin + (notesInBeat[m] + 0.5f) * stepW + (if (up) 8f else -8f)
+val xLast = leftMargin + (notesInBeat[endM] + 0.5f) * stepW + (if (up) 8f else -8f)
+drawLine(accentColor, Offset(xFirst, beamY), Offset(xLast, beamY), strokeWidth = 5.5f)
+if (d0 == 1) {
+val secondY = if (up) beamY + 8.5f else beamY - 8.5f
+drawLine(accentColor, Offset(xFirst, secondY), Offset(xLast, secondY), strokeWidth = 5.5f)
 }
 }
-if (currentSixteenth in start16 until (start16 + visible16)) {
-val cx = leftMargin + (currentSixteenth - start16 + 0.5f) * stepW
-val bottomY = if (isPiano || hasTab) staffTop2 + 4 * lineGap + 12f else staffTop1 + 4 * lineGap + 12f
-drawLine(PlayGreen, Offset(cx, staffTop1 - 24f), Offset(cx, bottomY), strokeWidth = 3.5f)
+m = endM + 1
+} else {
+m++
 }
-val midLine1 = staffTop1 + 2 * lineGap
-val midLine2 = staffTop2 + 2 * lineGap
-val stemH = lineGap * 2.4f
+}
+}
+}
 for (k in 0 until visible16) {
 val idx = start16 + k
 if (idx >= totalSixteenths) break
@@ -344,43 +463,46 @@ drawLine(Color(0xFFD29922), Offset(nx + 7f, hy), Offset(nx + 7f, hy - stemH * 0.
 } else {
 if (midi > 0) {
 val ny = midLine1 - step1 * (lineGap * 0.5f)
+drawLedgerLines(nx, step1, midLine1)
 if (dur >= 8) {
 drawCircle(accentColor, radius = 9f, center = Offset(nx, ny), style = Stroke(3f))
 } else {
 drawCircle(accentColor, radius = 9f, center = Offset(nx, ny))
 }
-// Punto di valore (3, 6, 12 sedicesimi)
 if (dur == 3 || dur == 6 || dur == 12) {
-    drawCircle(accentColor, radius = 3.2f, center = Offset(nx + 14f, ny - 2f))
+drawCircle(accentColor, radius = 3.2f, center = Offset(nx + 14f, ny - 2f))
 }
-// Gambetta + Codette (1/8 = 1 codetta, 1/16 = 2 codette)
 if (dur < 16) {
-    val up = step1 < 0
-    val sx = if (up) nx + 8f else nx - 8f
-    val syEnd = if (up) ny - stemH else ny + stemH
-    drawLine(accentColor, Offset(sx, ny), Offset(sx, syEnd), strokeWidth = 2.8f)
-    val flags = when {
-        dur == 1 -> 2
-        dur in 2..3 -> 1
-        else -> 0
-    }
-    for (fl in 0 until flags) {
-        val fy = if (up) syEnd + fl * 9f else syEnd - fl * 9f
-        val fyTip = if (up) fy + 11f else fy - 11f
-        drawLine(accentColor, Offset(sx, fy), Offset(sx + 10f, fyTip), strokeWidth = 2.8f)
-    }
+if (beamedGroup[k] >= 0) {
+val up = groupUp[k]
+val sx = if (up) nx + 8f else nx - 8f
+drawLine(accentColor, Offset(sx, ny), Offset(sx, groupBeamY[k]), strokeWidth = 2.8f)
+} else {
+val up = step1 < 0
+val sx = if (up) nx + 8f else nx - 8f
+val syEnd = if (up) ny - stemH else ny + stemH
+drawLine(accentColor, Offset(sx, ny), Offset(sx, syEnd), strokeWidth = 2.8f)
+val flags = when {
+dur == 1 -> 2
+dur in 2..3 -> 1
+else -> 0
+}
+for (fl in 0 until flags) {
+val fy = if (up) syEnd + fl * 9f else syEnd - fl * 9f
+val fyTip = if (up) fy + 11f else fy - 11f
+drawLine(accentColor, Offset(sx, fy), Offset(sx + 10f, fyTip), strokeWidth = 2.8f)
+}
+}
 }
 if (sharp1) drawContext.canvas.nativeCanvas.drawText("#", nx - 17f, ny + 5.5f, textPaint)
 }
 if (isPiano && tabStr == 1) {
 val lhy = midLine2 - tabFret * (lineGap * 0.5f)
+drawLedgerLines(nx, tabFret, midLine2)
 drawCircle(Color(0xFF58A6FF), radius = 8.5f, center = Offset(nx, lhy))
 if (dur < 16) {
-if (tabFret < 0) {
-drawLine(Color(0xFF58A6FF), Offset(nx + 7.5f, lhy), Offset(nx + 7.5f, lhy - stemH), strokeWidth = 2.8f)
-} else {
-drawLine(Color(0xFF58A6FF), Offset(nx - 7.5f, lhy), Offset(nx - 7.5f, lhy + stemH), strokeWidth = 2.8f)
-}
+if (tabFret < 0) drawLine(Color(0xFF58A6FF), Offset(nx + 7.5f, lhy), Offset(nx + 7.5f, lhy - stemH), strokeWidth = 2.8f)
+else drawLine(Color(0xFF58A6FF), Offset(nx - 7.5f, lhy), Offset(nx - 7.5f, lhy + stemH), strokeWidth = 2.8f)
 }
 } else if (hasTab && tabStr > 0) {
 val sy = staffTop2 + (tabStr - 1) * (lineGap * 1.15f)

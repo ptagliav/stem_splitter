@@ -42,6 +42,7 @@ fun MainScreen(statusText: String) {
     var pitchSemi by remember { mutableFloatStateOf(0f) }
     var progress by remember { mutableDoubleStateOf(0.0) }
     var currentChord by remember { mutableStateOf("--") }
+    var songInfo by remember { mutableStateOf("") }
     var loadedFolder by remember { mutableStateOf(statusText) }
     var waveBins by remember { mutableStateOf(FloatArray(0)) }
     var stemWaves by remember { mutableStateOf<Map<Int, FloatArray>>(emptyMap()) }
@@ -49,6 +50,8 @@ fun MainScreen(statusText: String) {
     var showAiDialog by remember { mutableStateOf(false) }
     var scoreStem by remember { mutableStateOf<StemState?>(null) }
     var showLyrics by remember { mutableStateOf(false) }
+    var showLibrary by remember { mutableStateOf(false) }
+    var showExport by remember { mutableStateOf(false) }
 
     // Allinea gli indici (0..5) all'ordine definito nel tuo player.c
     fun buildActiveStems(): List<StemState> {
@@ -104,6 +107,27 @@ fun MainScreen(statusText: String) {
         }
     }
 
+
+    fun openSplitSongFolder(fullPath: String) {
+        if (NativePlayer.loadDir(fullPath)) {
+            val dur = NativePlayer.getDuration().toInt()
+            loadedFolder = "${fullPath.substringAfterLast("/")} (${String.format("%02d:%02d", dur / 60, dur % 60)})"
+            songInfo = NativePlayer.getSongInfo()
+            isPlaying = false
+            progress = 0.0
+            stemPeaks = emptyMap()
+            stems.clear()
+            stems.addAll(buildActiveStems())
+            stems.forEach { st ->
+                NativePlayer.setMute(st.index, false)
+                NativePlayer.setSolo(st.index, false)
+                NativePlayer.setGain(st.index, st.volume)
+            }
+            refreshAllWaveforms()
+        } else {
+            loadedFolder = "Errore caricamento: $fullPath"
+        }
+    }
 
     val folderPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree()
@@ -183,21 +207,26 @@ fun MainScreen(statusText: String) {
             onDismiss = { showAiDialog = false },
             onSplitCompleted = { outFolder ->
                 showAiDialog = false
-                if (NativePlayer.loadDir(outFolder)) {
-                    val dur = NativePlayer.getDuration().toInt()
-                    loadedFolder = "${outFolder.substringAfterLast("/")} (${String.format("%02d:%02d", dur / 60, dur % 60)})"
-                    isPlaying = false
-                    progress = 0.0
-                    stems.clear()
-                    stems.addAll(buildActiveStems())
-                    stems.forEach { st ->
-                        NativePlayer.setMute(st.index, false)
-                        NativePlayer.setSolo(st.index, false)
-                        NativePlayer.setGain(st.index, st.volume)
-                    }
-                    refreshAllWaveforms()
-                }
+                openSplitSongFolder(outFolder)
             }
+        )
+    }
+
+    if (showLibrary) {
+        LibraryDialog(
+            onDismiss = { showLibrary = false },
+            onSelectSong = { folder ->
+                showLibrary = false
+                openSplitSongFolder(folder)
+            }
+        )
+    }
+
+    if (showExport) {
+        ExportMixDialog(
+            songTitle = loadedFolder,
+            stems = stems.toList(),
+            onDismiss = { showExport = false }
         )
     }
 
@@ -265,7 +294,7 @@ fun MainScreen(statusText: String) {
                 modifier = Modifier.align(Alignment.TopStart)
             ) {
                 Text(
-                    text = "Chord: $currentChord",
+                    text = if (songInfo.isNotEmpty()) "Chord: $currentChord  •  $songInfo" else "Chord: $currentChord",
                     color = Color(0xFF58A6FF),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
@@ -293,6 +322,7 @@ fun MainScreen(statusText: String) {
                     if (isPlaying) {
                         NativePlayer.pause()
                         isPlaying = false
+                        stemPeaks = emptyMap()
                     } else {
                         NativePlayer.play()
                         isPlaying = true
@@ -326,6 +356,7 @@ fun MainScreen(statusText: String) {
                     NativePlayer.stop()
                     NativePlayer.rewind()
                     isPlaying = false
+                    stemPeaks = emptyMap()
                     progress = 0.0
                 },
                 color = PillDark,
@@ -338,7 +369,7 @@ fun MainScreen(statusText: String) {
             }
 
             Surface(
-                onClick = { folderPicker.launch(null) },
+                onClick = { showLibrary = true },
                 color = PillDark,
                 shape = RoundedCornerShape(10.dp),
                 modifier = Modifier.weight(0.9f).height(40.dp)
@@ -362,10 +393,21 @@ fun MainScreen(statusText: String) {
                 onClick = { showLyrics = true },
                 color = PillDark,
                 shape = RoundedCornerShape(10.dp),
-                modifier = Modifier.weight(0.9f).height(40.dp)
+                modifier = Modifier.weight(0.85f).height(40.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Text("TESTO", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+
+            Surface(
+                onClick = { showExport = true },
+                color = PillDark,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.weight(0.95f).height(40.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text("ESPORTA", color = Color(0xFF3FB950), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }

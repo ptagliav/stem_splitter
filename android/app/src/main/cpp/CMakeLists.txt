@@ -49,6 +49,16 @@ set(CORE_SOURCES
     ${ROOT_DIR}/guitar_score.c
     ${ROOT_DIR}/piano_score.c
     ${ROOT_DIR}/vocal_score.c
+    ${ROOT_DIR}/bass_pdf.c
+    ${ROOT_DIR}/bass_mxml.c
+    ${ROOT_DIR}/drum_pdf.c
+    ${ROOT_DIR}/drum_mxml.c
+    ${ROOT_DIR}/guitar_pdf.c
+    ${ROOT_DIR}/guitar_mxml.c
+    ${ROOT_DIR}/piano_pdf.c
+    ${ROOT_DIR}/piano_mxml.c
+    ${ROOT_DIR}/vocal_pdf.c
+    ${ROOT_DIR}/vocal_mxml.c
 )
 
 add_library(stemsplit SHARED

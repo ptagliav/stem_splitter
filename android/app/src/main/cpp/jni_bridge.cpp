@@ -399,3 +399,177 @@ Java_com_ptagliav_stemsplit_NativePlayer_hasStem(JNIEnv *, jobject, jint stem) {
     }
     return (stem_store_get_buffer(stem) != nullptr) ? JNI_TRUE : JNI_FALSE;
 }
+
+extern "C" {
+#include "analyzer.h"
+#include "bass_pdf.h"
+#include "bass_mxml.h"
+#include "drum_pdf.h"
+#include "drum_mxml.h"
+#include "guitar_pdf.h"
+#include "guitar_mxml.h"
+#include "piano_pdf.h"
+#include "piano_mxml.h"
+#include "vocal_pdf.h"
+#include "vocal_mxml.h"
+}
+#include <sndfile.h>
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_ptagliav_stemsplit_NativePlayer_getSongInfo(JNIEnv *env, jobject) {
+    if (g_active_folder.empty()) return env->NewStringUTF("");
+    char buf[256] = {0};
+    analyzer_get_info(g_active_folder.c_str(), buf, sizeof(buf));
+    return env->NewStringUTF(buf);
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_ptagliav_stemsplit_NativePlayer_exportScorePdf(
+        JNIEnv *env, jobject, jint stem, jstring jOutPath, jboolean rhythmMode) {
+    const char *out = env->GetStringUTFChars(jOutPath, nullptr);
+    const char *folder = g_active_folder.empty() ? "." : g_active_folder.c_str();
+    const char *title = strrchr(folder, '/');
+    title = title ? title + 1 : folder;
+
+    bool ok = false;
+    if (stem == 0) ok = drum_pdf_export(out, title);
+    else if (stem == 1) ok = bass_pdf_export(out, folder);
+    else if (stem == 3) ok = vocal_pdf_export(out, title);
+    else if (stem == 4) ok = guitar_pdf_export(out, folder, rhythmMode == JNI_TRUE);
+    else if (stem == 5) ok = piano_pdf_export(out, title, rhythmMode == JNI_TRUE);
+
+    env->ReleaseStringUTFChars(jOutPath, out);
+    return ok ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_ptagliav_stemsplit_NativePlayer_exportScoreMxml(
+        JNIEnv *env, jobject, jint stem, jstring jOutPath, jboolean rhythmMode) {
+    const char *out = env->GetStringUTFChars(jOutPath, nullptr);
+    const char *folder = g_active_folder.empty() ? "." : g_active_folder.c_str();
+    const char *title = strrchr(folder, '/');
+    title = title ? title + 1 : folder;
+
+    bool ok = false;
+    if (stem == 0) ok = drum_mxml_export(out, title);
+    else if (stem == 1) ok = bass_mxml_export(out, folder);
+    else if (stem == 3) ok = vocal_mxml_export(out, title);
+    else if (stem == 4) ok = guitar_mxml_export(out, folder, rhythmMode == JNI_TRUE);
+    else if (stem == 5) ok = piano_mxml_export(out, title, rhythmMode == JNI_TRUE);
+
+    env->ReleaseStringUTFChars(jOutPath, out);
+    return ok ? JNI_TRUE : JNI_FALSE;
+}
+
+// Renderizza il mix delle tracce selezionate (bitmask 0..6) in WAV PCM16
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_ptagliav_stemsplit_NativePlayer_renderMixWav(
+        JNIEnv *env, jobject, jstring jOutWavPath, jint stemMask) {
+    const char *outPath = env->GetStringUTFChars(jOutWavPath, nullptr);
+    size_t tot_frames = player_get_total_frames();
+    if (tot_frames == 0) {
+        env->ReleaseStringUTFChars(jOutWavPath, outPath);
+        return JNI_FALSE;
+    }
+
+    SF_INFO info = {0};
+    info.samplerate = 44100;
+    info.channels = 2;
+    info.format = SF_FORMAT_WAV | SF_FORMAT_PCM_16;
+    SNDFILE *sf = sf_open(outPath, SFM_WRITE, &info);
+    if (!sf) {
+        env->ReleaseStringUTFChars(jOutWavPath, outPath);
+        return JNI_FALSE;
+    }
+
+    const float *bufs[7] = {nullptr};
+    float gains[7] = {0f};
+    for (int s = 0; s < 7; s++) {
+        if (stemMask & (1 << s)) {
+            bufs[s] = stem_store_get_buffer(s);
+            gains[s] = stem_store_get_gain(s);
+        }
+    }
+    float master = player_get_master_gain();
+
+    const size_t BLK = 4096;
+    std::vector<float> mix(BLK * 2, 0.0f);
+    for (size_t pos = 0; pos < tot_frames; pos += BLK) {
+        size_t n = (pos + BLK <= tot_frames) ? BLK : (tot_frames - pos);
+        std::fill(mix.begin(), mix.begin() + n * 2, 0.0f);
+        for (int s = 0; s < 7; s++) {
+            if (!bufs[s]) continue;
+            float g = gains[s] * master;
+            const float *src = bufs[s] + pos * 2;
+            for (size_t i = 0; i < n * 2; i++) {
+                mix[i] += src[i] * g;
+            }
+        }
+        for (size_t i = 0; i < n * 2; i++) {
+            if (mix[i] > 0.99f) mix[i] = 0.99f;
+            else if (mix[i] < -0.99f) mix[i] = -0.99f;
+        }
+        sf_writef_float(sf, mix.data(), (sf_count_t)n);
+    }
+
+    sf_close(sf);
+    env->ReleaseStringUTFChars(jOutWavPath, outPath);
+    return JNI_TRUE;
+}
+
+// formatCode: 0 = WAV, 1 = FLAC, 2 = MP3
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_ptagliav_stemsplit_NativePlayer_renderMixFormatted(
+        JNIEnv *env, jobject, jstring jOutPath, jint stemMask, jint formatCode) {
+    const char *outPath = env->GetStringUTFChars(jOutPath, nullptr);
+    size_t tot_frames = player_get_total_frames();
+    if (tot_frames == 0) {
+        env->ReleaseStringUTFChars(jOutPath, outPath);
+        return JNI_FALSE;
+    }
+
+    SF_INFO info = {0};
+    info.samplerate = 44100;
+    info.channels = 2;
+    if (formatCode == 1) info.format = SF_FORMAT_FLAC | SF_FORMAT_PCM_16;
+    else if (formatCode == 2) info.format = SF_FORMAT_MPEG | SF_FORMAT_MPEG_LAYER_III;
+    else info.format = SF_FORMAT_WAV | SF_FORMAT_PCM_16;
+
+    SNDFILE *sf = sf_open(outPath, SFM_WRITE, &info);
+    if (!sf) {
+        env->ReleaseStringUTFChars(jOutPath, outPath);
+        return JNI_FALSE;
+    }
+
+    const float *bufs[7] = {nullptr};
+    float gains[7] = {0.0f};
+    for (int s = 0; s < 7; s++) {
+        if (stemMask & (1 << s)) {
+            bufs[s] = stem_store_get_buffer(s);
+            gains[s] = stem_store_get_gain(s);
+        }
+    }
+    float master = player_get_master_gain();
+
+    const size_t BLK = 4096;
+    std::vector<float> mix(BLK * 2, 0.0f);
+    for (size_t pos = 0; pos < tot_frames; pos += BLK) {
+        size_t n = (pos + BLK <= tot_frames) ? BLK : (tot_frames - pos);
+        std::fill(mix.begin(), mix.begin() + n * 2, 0.0f);
+        for (int s = 0; s < 7; s++) {
+            if (!bufs[s]) continue;
+            float g = gains[s] * master;
+            const float *src = bufs[s] + pos * 2;
+            for (size_t i = 0; i < n * 2; i++) mix[i] += src[i] * g;
+        }
+        for (size_t i = 0; i < n * 2; i++) {
+            if (mix[i] > 0.99f) mix[i] = 0.99f;
+            else if (mix[i] < -0.99f) mix[i] = -0.99f;
+        }
+        sf_writef_float(sf, mix.data(), (sf_count_t)n);
+    }
+
+    sf_close(sf);
+    env->ReleaseStringUTFChars(jOutPath, outPath);
+    return JNI_TRUE;
+}

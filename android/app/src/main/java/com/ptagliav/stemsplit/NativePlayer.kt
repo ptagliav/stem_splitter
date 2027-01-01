@@ -35,7 +35,7 @@ object NativePlayer {
     external fun hasStem(stem: Int): Boolean
     external fun separateWav(modelPath: String, wavPath: String, outDir: String, callback: ProgressCallback?): Int
 
-    // Spartiti & Testo Karaoke
+    // Spartiti, Testo Karaoke, Info & Export
     external fun analyzeScore(stem: Int)
     external fun isScoreAnalyzing(stem: Int): Boolean
     external fun getCurrentSixteenth(): Int
@@ -45,4 +45,9 @@ object NativePlayer {
     external fun getLyricLineSec(idx: Int): Double
     external fun getLyricLineText(idx: Int): String
     external fun nudgeLyricsOffset(deltaSec: Double)
+    external fun getSongInfo(): String
+    external fun exportScorePdf(stem: Int, outPath: String, rhythmMode: Boolean): Boolean
+    external fun exportScoreMxml(stem: Int, outPath: String, rhythmMode: Boolean): Boolean
+    external fun renderMixWav(outWavPath: String, stemMask: Int): Boolean
+    external fun renderMixFormatted(outPath: String, stemMask: Int, formatCode: Int): Boolean
 }
