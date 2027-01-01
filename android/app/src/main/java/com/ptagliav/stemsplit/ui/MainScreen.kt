@@ -581,18 +581,17 @@ fun MainScreen(statusText: String) {
         ) {
             Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "Velocità: ${(tempoPct * 100).toInt()}%",
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp,
+                        modifier = Modifier.width(96.dp)
+                    )
                     SmallRoundBtn("-5") {
                         tempoPct = (tempoPct - 0.05f).coerceIn(0.5f, 1.5f)
                         NativePlayer.setTempo(tempoPct * 100f)
                     }
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "${(tempoPct * 100).toInt()}%",
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp,
-                        modifier = Modifier.width(44.dp)
-                    )
                     Slider(
                         value = tempoPct,
                         onValueChange = {
@@ -605,26 +604,36 @@ fun MainScreen(statusText: String) {
                             activeTrackColor = Color(0xFF58A6FF),
                             inactiveTrackColor = PillDark
                         ),
-                        modifier = Modifier.weight(1f).padding(horizontal = 6.dp).height(26.dp)
+                        track = { sliderState ->
+                            SliderDefaults.Track(
+                                sliderState = sliderState,
+                                modifier = Modifier.height(4.dp),
+                                colors = SliderDefaults.colors(
+                                    activeTrackColor = Color(0xFF58A6FF),
+                                    inactiveTrackColor = PillDark
+                                )
+                            )
+                        },
+                        modifier = Modifier.weight(1f).padding(horizontal = 8.dp).height(20.dp)
                     )
                     SmallRoundBtn("+5") {
                         tempoPct = (tempoPct + 0.05f).coerceIn(0.5f, 1.5f)
                         NativePlayer.setTempo(tempoPct * 100f)
                     }
                 }
+                Spacer(modifier = Modifier.height(4.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "Pitch: ${if (pitchSemi > 0) "+" else ""}${pitchSemi.toInt()} st",
+                        color = Color(0xFFC9D1D9),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp,
+                        modifier = Modifier.width(96.dp)
+                    )
                     SmallRoundBtn("-1") {
                         pitchSemi = (pitchSemi - 1f).coerceIn(-12f, 12f)
                         NativePlayer.setPitch(pitchSemi)
                     }
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "${if (pitchSemi > 0) "+" else ""}${pitchSemi.toInt()} st",
-                        color = Color(0xFFC9D1D9),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp,
-                        modifier = Modifier.width(44.dp)
-                    )
                     Slider(
                         value = pitchSemi,
                         onValueChange = {
@@ -637,7 +646,17 @@ fun MainScreen(statusText: String) {
                             activeTrackColor = Color(0xFFA371F7),
                             inactiveTrackColor = PillDark
                         ),
-                        modifier = Modifier.weight(1f).padding(horizontal = 6.dp).height(26.dp)
+                        track = { sliderState ->
+                            SliderDefaults.Track(
+                                sliderState = sliderState,
+                                modifier = Modifier.height(4.dp),
+                                colors = SliderDefaults.colors(
+                                    activeTrackColor = Color(0xFFA371F7),
+                                    inactiveTrackColor = PillDark
+                                )
+                            )
+                        },
+                        modifier = Modifier.weight(1f).padding(horizontal = 8.dp).height(20.dp)
                     )
                     SmallRoundBtn("+1") {
                         pitchSemi = (pitchSemi + 1f).coerceIn(-12f, 12f)
