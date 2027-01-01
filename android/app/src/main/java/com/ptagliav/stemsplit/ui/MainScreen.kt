@@ -59,9 +59,6 @@ fun MainScreen(statusText: String) {
     var showLibrary by remember { mutableStateOf(false) }
     var showExport by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
-    var showAbout by remember { mutableStateOf(false) }
-    var showAbout by remember { mutableStateOf(false) }
-    var showAbout by remember { mutableStateOf(false) }
     var isLoadingSong by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
@@ -243,93 +240,6 @@ fun MainScreen(statusText: String) {
             onSelectSong = { folder ->
                 showLibrary = false
                 openSplitSongFolder(folder)
-            }
-        )
-    }
-
-    if (showAbout) {
-        AlertDialog(
-            onDismissRequest = { showAbout = false },
-            containerColor = CardDark,
-            title = {
-                Text("Stem Split • v1.7.1", color = Color.White, fontWeight = FontWeight.Bold)
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        "Workstation multitraccia, separazione AI e trascrizione spartiti per Android & Desktop.",
-                        color = Color(0xFFC9D1D9),
-                        fontSize = 13.sp
-                    )
-                    HorizontalDivider(color = BorderInactive)
-                    Text("Autore: Paolo Tagliavini (ptagliav)", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Motore Audio & DSP: C/C++, miniaudio, SoundTouch, libsndfile", color = Color(0xFF8B949E), fontSize = 12.sp)
-                    Text("AI Separation & Pitch: ONNX Runtime, HTDemucs, Basic Pitch, Beat This!", color = Color(0xFF8B949E), fontSize = 12.sp)
-                    Text("Licenza: MIT Open Source", color = Color(0xFF58A6FF), fontSize = 12.sp)
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showAbout = false }) {
-                    Text("CHIUDI", color = PlayGreen, fontWeight = FontWeight.Bold)
-                }
-            }
-        )
-    }
-
-    if (showAbout) {
-        AlertDialog(
-            onDismissRequest = { showAbout = false },
-            containerColor = CardDark,
-            title = {
-                Text("Stem Split • v1.7.1", color = Color.White, fontWeight = FontWeight.Bold)
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        "Workstation multitraccia, separazione AI e trascrizione spartiti per Android & Desktop.",
-                        color = Color(0xFFC9D1D9),
-                        fontSize = 13.sp
-                    )
-                    HorizontalDivider(color = BorderInactive)
-                    Text("Autore: Paolo Tagliavini (ptagliav)", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Motore Audio & DSP: C/C++, miniaudio, SoundTouch, libsndfile", color = Color(0xFF8B949E), fontSize = 12.sp)
-                    Text("AI Separation & Pitch: ONNX Runtime, HTDemucs, Basic Pitch, Beat This!", color = Color(0xFF8B949E), fontSize = 12.sp)
-                    Text("Licenza: MIT Open Source", color = Color(0xFF58A6FF), fontSize = 12.sp)
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showAbout = false }) {
-                    Text("CHIUDI", color = PlayGreen, fontWeight = FontWeight.Bold)
-                }
-            }
-        )
-    }
-
-    if (showAbout) {
-        AlertDialog(
-            onDismissRequest = { showAbout = false },
-            containerColor = CardDark,
-            title = {
-                Text("Stem Split • v1.7.1", color = Color.White, fontWeight = FontWeight.Bold)
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        "Workstation multitraccia, separazione AI e trascrizione spartiti per Android & Desktop.",
-                        color = Color(0xFFC9D1D9),
-                        fontSize = 13.sp
-                    )
-                    HorizontalDivider(color = BorderInactive)
-                    Text("Autore: Paolo Tagliavini (ptagliav)", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Motore Audio & DSP: C/C++, miniaudio, SoundTouch, libsndfile", color = Color(0xFF8B949E), fontSize = 12.sp)
-                    Text("AI Separation & Pitch: ONNX Runtime, HTDemucs, Basic Pitch, Beat This!", color = Color(0xFF8B949E), fontSize = 12.sp)
-                    Text("Licenza: MIT Open Source", color = Color(0xFF58A6FF), fontSize = 12.sp)
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showAbout = false }) {
-                    Text("CHIUDI", color = PlayGreen, fontWeight = FontWeight.Bold)
-                }
             }
         )
     }
