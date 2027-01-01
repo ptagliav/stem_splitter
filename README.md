@@ -143,3 +143,17 @@ Generate only `beats.txt` for an already separated song directory (~2 seconds):
 stem_splitter --beats-only onnx_out/htdemucs.onnx ./output_stems
 ```
 
+
+## Android Version (Tablet & Smartphone)
+
+The Android app shares the exact same native **C/C++ DSP engine** (`miniaudio`, `SoundTouch`, `libsndfile`, `ONNX Runtime`) as the desktop workstation, providing a touch-optimized multitrack mixer, live waveforms, LED VU-meters, real-time synced sheet music/tablature, LRC karaoke lyrics, and multi-format export (**WAV, FLAC, AAC/M4A, MP3, PDF, MusicXML**).
+
+### Hardware Requirements & AI Split Modes
+
+* **Devices with 8 GB RAM or more (Stand-Alone Mode):**
+  Can download the HTDemucs ONNX models and run AI stem separation **100% locally on-device** without a computer.
+* **Devices with less than 8 GB RAM (Remote PC/Pi Server Mode — Required for AI Split):**
+  Because HTDemucs requires ~3 GB of free RAM during inference, tablets/phones with **less than 8 GB of RAM** must offload the AI separation to a PC, Mac, or Raspberry Pi on the same Wi-Fi network:
+  1. On your computer, enable **📱 Server Tablet** from the top bar of `gui_splitter` (or run `./stem_splitter --server` from the terminal).
+  2. On the Android app, tap **AI SPLIT** → **SERVER PI / PC** → **CERCA** (auto-discovers your computer on the local network) and select your audio file.
+  3. Once separated, the stems and beat grid are automatically transferred to the tablet for offline playback, practice, and sheet music viewing.

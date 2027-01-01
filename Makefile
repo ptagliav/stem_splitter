@@ -75,6 +75,9 @@ dsp_stretch.o: dsp_stretch.cpp dsp_stretch.h
 $(GUI_BIN): $(C_OBJS) dsp_stretch.o
 	$(CXX) $(C_OBJS) dsp_stretch.o -o $(GUI_BIN) $(GTK_LIBS) $(GUI_LDFLAGS) $(ORT_LIB)
 
+android-about:
+	./add_about.sh
+
 install: all
 	mkdir -p $(BINDIR) $(APPDIR) $(ICONDIR)
 	install -m 755 $(CLI_BIN) $(BINDIR)/$(CLI_BIN)
@@ -92,4 +95,4 @@ uninstall:
 clean:
 	rm -f stem_splitter gui_splitter stem_splitter.exe gui_splitter.exe *.o
 
-.PHONY: all install uninstall clean
+.PHONY: all android-about install uninstall clean
