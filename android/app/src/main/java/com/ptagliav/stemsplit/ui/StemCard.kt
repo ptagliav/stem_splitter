@@ -2,6 +2,7 @@ package com.ptagliav.stemsplit.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -9,6 +10,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -16,12 +18,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StemCard(
     name: String,
     enabled: Boolean,
     solo: Boolean,
     volume: Float,
+    peakLevel: Float = 0f,
     accentColor: Color,
     hasScore: Boolean,
     waveBins: FloatArray = FloatArray(0),
@@ -43,7 +47,7 @@ fun StemCard(
         color = CardDark,
         border = BorderStroke(1.5.dp, borderColor)
     ) {
-        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth()
@@ -56,7 +60,7 @@ fun StemCard(
                         uncheckedColor = Color(0xFF6E7681),
                         checkmarkColor = Color.White
                     ),
-                    modifier = Modifier.size(28.dp)
+                    modifier = Modifier.size(26.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
@@ -76,7 +80,7 @@ fun StemCard(
                         color = if (solo) Color.Black else Color.White,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                     )
                 }
                 if (hasScore) {
@@ -90,18 +94,18 @@ fun StemCard(
                             text = "♫ Spartito",
                             color = Color.White,
                             fontSize = 12.sp,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                         )
                     }
                 }
             }
 
             if (waveBins.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(5.dp))
                 Canvas(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(34.dp)
+                        .height(32.dp)
                         .pointerInput(Unit) {
                             detectTapGestures { offset ->
                                 onSeek((offset.x / size.width).coerceIn(0f, 1f).toDouble())
@@ -134,7 +138,7 @@ fun StemCard(
                 }
             }
 
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(5.dp))
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth()
@@ -142,9 +146,10 @@ fun StemCard(
                 Text(
                     text = "Vol: ${(volume * 100).toInt()}%",
                     color = Color(0xFFC9D1D9),
-                    fontSize = 12.sp,
-                    modifier = Modifier.width(64.dp)
+                    fontSize = 11.sp,
+                    modifier = Modifier.width(56.dp)
                 )
+                // Slider volume accorciato e più sottile
                 Slider(
                     value = volume,
                     onValueChange = onVolumeChange,
@@ -153,10 +158,46 @@ fun StemCard(
                         activeTrackColor = sliderColor,
                         inactiveTrackColor = PillDark
                     ),
+                    track = { sliderState ->
+                        SliderDefaults.Track(
+                            sliderState = sliderState,
+                            modifier = Modifier.height(4.dp),
+                            colors = SliderDefaults.colors(
+                                activeTrackColor = sliderColor,
+                                inactiveTrackColor = PillDark
+                            )
+                        )
+                    },
                     modifier = Modifier
-                        .weight(1f)
-                        .height(28.dp)
+                        .weight(0.62f)
+                        .height(20.dp)
                 )
+                Spacer(modifier = Modifier.width(12.dp))
+                // Barra VU-Meter a 12 LED nello spazio ricavato a destra
+                val numLeds = 12
+                val activeLeds = ((if (enabled) peakLevel else 0f) * numLeds * 1.25f).toInt().coerceIn(0, numLeds)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(0.38f)
+                ) {
+                    for (led in 0 until numLeds) {
+                        val lit = led < activeLeds
+                        val ledColor = when {
+                            !lit -> Color(0xFF21262D)
+                            led >= 10 -> Color(0xFFF85149) // Rosso clip
+                            led >= 7 -> Color(0xFFD29922)  // Giallo
+                            else -> PlayGreen              // Verde
+                        }
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(8.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(ledColor)
+                        )
+                    }
+                }
             }
         }
     }

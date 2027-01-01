@@ -45,6 +45,7 @@ fun MainScreen(statusText: String) {
     var loadedFolder by remember { mutableStateOf(statusText) }
     var waveBins by remember { mutableStateOf(FloatArray(0)) }
     var stemWaves by remember { mutableStateOf<Map<Int, FloatArray>>(emptyMap()) }
+    var stemPeaks by remember { mutableStateOf<Map<Int, Float>>(emptyMap()) }
     var showAiDialog by remember { mutableStateOf(false) }
     var scoreStem by remember { mutableStateOf<StemState?>(null) }
     var showLyrics by remember { mutableStateOf(false) }
@@ -448,6 +449,7 @@ fun MainScreen(statusText: String) {
                     enabled = stem.enabled,
                     solo = stem.solo,
                     volume = stem.volume,
+                    peakLevel = stemPeaks[stem.index] ?: 0f,
                     accentColor = StemPalette[stem.name] ?: Color(0xFF58A6FF),
                     hasScore = stem.hasScore,
                     waveBins = stemWaves[stem.index] ?: FloatArray(0),
