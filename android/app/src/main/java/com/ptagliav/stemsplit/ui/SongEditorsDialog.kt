@@ -163,7 +163,13 @@ fun EditLyricsDialog(folderPath: String, onDismiss: () -> Unit, onSaved: () -> U
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
                     Button(enabled = dir.exists() && dir.isDirectory, colors = ButtonDefaults.buttonColors(containerColor = PlayGreen), onClick = {
-                        lrcFile.writeText(lrcText); NativePlayer.loadLyricsText(); onSaved()
+                        try {
+                            lrcFile.writeText(lrcText)
+                            NativePlayer.loadLyricsText()
+                            onSaved()
+                        } catch (e: Exception) {
+                            statusMsg = "Errore salvataggio (abilita accesso file): ${e.message}"
+                        }
                     }) { Text("SALVA TESTO NEL BRANO", fontWeight = FontWeight.Bold) }
                 }
             }

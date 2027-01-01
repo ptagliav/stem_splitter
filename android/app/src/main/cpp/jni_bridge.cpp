@@ -353,8 +353,14 @@ Java_com_ptagliav_stemsplit_NativePlayer_getScoreChord(JNIEnv *env, jobject, jin
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_ptagliav_stemsplit_NativePlayer_loadLyricsText(JNIEnv *env, jobject) {
     if (g_active_folder.empty()) return env->NewStringUTF("");
+    std::string folderName = g_active_folder;
+    size_t sl = g_active_folder.find_last_of('/');
+    if (sl != std::string::npos && sl > 0) {
+        g_lib_dir = g_active_folder.substr(0, sl);
+        folderName = g_active_folder.substr(sl + 1);
+    }
     char *txt = nullptr;
-    lrc_engine_load(g_active_folder.c_str(), &txt);
+    lrc_engine_load(folderName.c_str(), &txt);
     jstring res = env->NewStringUTF(txt ? txt : "");
     if (txt) free(txt);
     return res;
@@ -374,7 +380,13 @@ Java_com_ptagliav_stemsplit_NativePlayer_getLyricLineText(JNIEnv *env, jobject, 
 extern "C" JNIEXPORT void JNICALL
 Java_com_ptagliav_stemsplit_NativePlayer_nudgeLyricsOffset(JNIEnv *, jobject, jdouble deltaSec) {
     if (!g_active_folder.empty()) {
-        lrc_engine_nudge_offset(g_active_folder.c_str(), deltaSec);
+        std::string folderName = g_active_folder;
+        size_t sl = g_active_folder.find_last_of('/');
+        if (sl != std::string::npos && sl > 0) {
+            g_lib_dir = g_active_folder.substr(0, sl);
+            folderName = g_active_folder.substr(sl + 1);
+        }
+        lrc_engine_nudge_offset(folderName.c_str(), deltaSec);
     }
 }
 
