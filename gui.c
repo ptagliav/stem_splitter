@@ -137,6 +137,30 @@ static void on_zoom_menu(GtkMenuItem *m, gpointer op) {
   (void)m;
   mixer_set_zoom((int)(intptr_t)op);
 }
+static void on_open_about(GtkMenuItem *item, gpointer data) {
+  (void)item;
+  (void)data;
+  const char *authors[] = {"Paolo Tagliavini (ptagliav)", NULL};
+  GdkPixbuf *logo = gdk_pixbuf_new_from_file_at_scale("stem_splitter.png", 96, 96, TRUE, NULL);
+  if (!logo) {
+    logo = gdk_pixbuf_new_from_file_at_scale("/usr/share/icons/hicolor/256x256/apps/stem_splitter.png", 96, 96, TRUE, NULL);
+  }
+  gtk_show_about_dialog(
+      GTK_WINDOW(main_win),
+      "program-name", "Stem Split",
+      "version", APP_VERSION,
+      "comments", "6-Stem AI Audio Splitter, Multitrack Practice DAW & Score/Tab Transcription\n\n"
+                  "AI Engines: ONNX Runtime, HTDemucs, Basic Pitch, Beat This!\n"
+                  "Audio & DSP: miniaudio, SoundTouch, libsndfile",
+      "website", "https://github.com",
+      "website-label", "GitHub Repository",
+      "authors", authors,
+      "license-type", GTK_LICENSE_MIT_X11,
+      "logo", logo,
+      NULL);
+  if (logo) g_object_unref(logo);
+}
+
 static void on_menu_quit(GtkMenuItem *m, gpointer d) {
   (void)m;
   (void)d;
@@ -223,6 +247,7 @@ int main(int argc, char **argv) {
   gtk_menu_item_set_submenu(GTK_MENU_ITEM(mi_lang), lang_sub);
 
   GtkWidget *sep4 = gtk_separator_menu_item_new();
+  GtkWidget *mi_about = gtk_menu_item_new_with_label("Versione e Credits");
   GtkWidget *mi_quit = gtk_menu_item_new_with_label(TR(STR_MENU_QUIT));
 
   g_signal_connect(mi1, "activate", G_CALLBACK(on_open_split), NULL);
@@ -239,6 +264,7 @@ int main(int argc, char **argv) {
                    (gpointer)(intptr_t)-1);
   g_signal_connect(mi_z1, "activate", G_CALLBACK(on_zoom_menu),
                    (gpointer)(intptr_t)0);
+  g_signal_connect(mi_about, "activate", G_CALLBACK(on_open_about), NULL);
   g_signal_connect(mi_quit, "activate", G_CALLBACK(on_menu_quit), NULL);
 
   gtk_menu_shell_append(GTK_MENU_SHELL(menu), mi1);
@@ -258,6 +284,7 @@ int main(int argc, char **argv) {
   gtk_menu_shell_append(GTK_MENU_SHELL(menu), sep3);
   gtk_menu_shell_append(GTK_MENU_SHELL(menu), mi_lang);
   gtk_menu_shell_append(GTK_MENU_SHELL(menu), sep4);
+  gtk_menu_shell_append(GTK_MENU_SHELL(menu), mi_about);
   gtk_menu_shell_append(GTK_MENU_SHELL(menu), mi_quit);
   gtk_widget_show_all(menu);
   gtk_menu_button_set_popup(GTK_MENU_BUTTON(mbtn), menu);

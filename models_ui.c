@@ -59,7 +59,27 @@ static volatile int active_idx = -1;
 static volatile gint64 active_total_bytes = 0;
 
 static void get_model_filepath(const char *fname, char *out, size_t sz) {
-  snprintf(out, sz, "onnx_out/%s", fname);
+  const char *home = g_get_home_dir();
+  char cands[3][512];
+  snprintf(cands[0], sizeof(cands[0]), "onnx_out/%s", fname);
+  snprintf(cands[1], sizeof(cands[1]), "%s/.local/share/stem_splitter/onnx_out/%s", home ? home : ".", fname);
+  snprintf(cands[2], sizeof(cands[2]), "%s/c-projects/stem_splitter/onnx_out/%s", home ? home : ".", fname);
+
+  for (int i = 0; i < 3; i++) {
+    GStatBuf st;
+    if (g_stat(cands[i], &st) == 0 && S_ISREG(st.st_mode) && st.st_size > 1024) {
+      snprintf(out, sz, "%s", cands[i]);
+      return;
+    }
+  }
+  if (g_file_test("onnx_out", G_FILE_TEST_IS_DIR)) {
+    snprintf(out, sz, "%s", cands[0]);
+  } else {
+    char dir[512];
+    snprintf(dir, sizeof(dir), "%s/.local/share/stem_splitter/onnx_out", home ? home : ".");
+    g_mkdir_with_parents(dir, 0755);
+    snprintf(out, sz, "%s", cands[1]);
+  }
 }
 
 static gint64 get_file_size(const char *path) {
@@ -195,7 +215,7 @@ static gint64 fetch_remote_content_length(const char *repo_path) {
 }
 
 static bool download_single_model(int idx) {
-  g_mkdir_with_parents("onnx_out", 0755);
+  /* dir ensured in get_model_filepath */
   active_idx = idx;
   gint64 rlen = fetch_remote_content_length(MODELS[idx].repo_path);
   active_total_bytes = (rlen > 0) ? rlen : MODELS[idx].approx_bytes;
