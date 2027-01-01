@@ -567,3 +567,8 @@ Java_com_ptagliav_stemsplit_NativePlayer_renderMixFormatted(
     env->ReleaseStringUTFChars(jOutPath, outPath);
     return JNI_TRUE;
 }
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_ptagliav_stemsplit_NativePlayer_getActiveFolder(JNIEnv *env, jobject) {
+    return env->NewStringUTF(g_active_folder.c_str());
+}
