@@ -374,7 +374,7 @@ fun ScoreSheetDialog(
                             if (!isDrums) {
                                 for (beat in 0 until 16) {
 val bStart = beat * 4
-val notesInBeat = mutableListOf()
+val notesInBeat = mutableListOf<Int>()
 for (j in 0 until 4) {
 val k = bStart + j
 val idx = start16 + k
