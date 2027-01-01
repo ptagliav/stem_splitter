@@ -124,7 +124,7 @@ fun LyricsDialog(
                                 val isCur = idx == activeIdx
                                 Text(
                                     text = text,
-                                    color = if (isCur) PlayGreen else Color(0xFF8B949E),
+                                    color = if (isCur) Color(0xFFFFD60A) else Color(0xFF8B949E),
                                     fontSize = if (isCur) 20.sp else 16.sp,
                                     fontWeight = if (isCur) FontWeight.Bold else FontWeight.Normal
                                 )
