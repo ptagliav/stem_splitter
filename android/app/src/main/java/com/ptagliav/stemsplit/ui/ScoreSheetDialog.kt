@@ -349,13 +349,26 @@ drawCircle(accentColor, radius = 9f, center = Offset(nx, ny), style = Stroke(3f)
 } else {
 drawCircle(accentColor, radius = 9f, center = Offset(nx, ny))
 }
-// Gambetta della nota (solo se durata < 16 = non semibreve)
-if (dur < 16) {
-if (step1 < 0) {
-drawLine(accentColor, Offset(nx + 8f, ny), Offset(nx + 8f, ny - stemH), strokeWidth = 2.8f)
-} else {
-drawLine(accentColor, Offset(nx - 8f, ny), Offset(nx - 8f, ny + stemH), strokeWidth = 2.8f)
+// Punto di valore (3, 6, 12 sedicesimi)
+if (dur == 3 || dur == 6 || dur == 12) {
+    drawCircle(accentColor, radius = 3.2f, center = Offset(nx + 14f, ny - 2f))
 }
+// Gambetta + Codette (1/8 = 1 codetta, 1/16 = 2 codette)
+if (dur < 16) {
+    val up = step1 < 0
+    val sx = if (up) nx + 8f else nx - 8f
+    val syEnd = if (up) ny - stemH else ny + stemH
+    drawLine(accentColor, Offset(sx, ny), Offset(sx, syEnd), strokeWidth = 2.8f)
+    val flags = when {
+        dur == 1 -> 2
+        dur in 2..3 -> 1
+        else -> 0
+    }
+    for (fl in 0 until flags) {
+        val fy = if (up) syEnd + fl * 9f else syEnd - fl * 9f
+        val fyTip = if (up) fy + 11f else fy - 11f
+        drawLine(accentColor, Offset(sx, fy), Offset(sx + 10f, fyTip), strokeWidth = 2.8f)
+    }
 }
 if (sharp1) drawContext.canvas.nativeCanvas.drawText("#", nx - 17f, ny + 5.5f, textPaint)
 }

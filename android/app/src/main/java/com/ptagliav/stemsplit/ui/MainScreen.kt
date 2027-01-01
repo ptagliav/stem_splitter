@@ -142,6 +142,13 @@ fun MainScreen(statusText: String) {
             progress = NativePlayer.getProgress()
             val chord = NativePlayer.getChord()
             if (chord.isNotEmpty()) currentChord = chord
+            val pk = mutableMapOf<Int, Float>()
+            for (st in stems) {
+                val raw = NativePlayer.getPeak(st.index)
+                val prev = (stemPeaks[st.index] ?: 0f) * 0.78f
+                pk[st.index] = maxOf(raw, prev)
+            }
+            stemPeaks = pk
             delay(40L)
         }
     }

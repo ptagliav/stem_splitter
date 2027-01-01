@@ -175,7 +175,8 @@ fun StemCard(
                 Spacer(modifier = Modifier.width(12.dp))
                 // Barra VU-Meter a 12 LED nello spazio ricavato a destra
                 val numLeds = 12
-                val activeLeds = ((if (enabled) peakLevel else 0f) * numLeds * 1.25f).toInt().coerceIn(0, numLeds)
+                val scaledPeak = if (enabled && peakLevel > 0.001f) kotlin.math.sqrt(peakLevel.coerceIn(0f, 1f)) else 0f
+                val activeLeds = (scaledPeak * numLeds * 1.15f).toInt().coerceIn(0, numLeds)
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(3.dp),
                     verticalAlignment = Alignment.CenterVertically,
