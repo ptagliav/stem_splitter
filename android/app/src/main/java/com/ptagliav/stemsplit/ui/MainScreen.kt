@@ -23,7 +23,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ptagliav.stemsplit.NativePlayer
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class StemState(
     val index: Int,
@@ -52,6 +55,8 @@ fun MainScreen(statusText: String) {
     var showLyrics by remember { mutableStateOf(false) }
     var showLibrary by remember { mutableStateOf(false) }
     var showExport by remember { mutableStateOf(false) }
+    var isLoadingSong by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     // Allinea gli indici (0..5) all'ordine definito nel tuo player.c
     fun buildActiveStems(): List<StemState> {
@@ -109,23 +114,34 @@ fun MainScreen(statusText: String) {
 
 
     fun openSplitSongFolder(fullPath: String) {
-        if (NativePlayer.loadDir(fullPath)) {
-            val dur = NativePlayer.getDuration().toInt()
-            loadedFolder = "${fullPath.substringAfterLast("/")} (${String.format("%02d:%02d", dur / 60, dur % 60)})"
-            songInfo = NativePlayer.getSongInfo()
-            isPlaying = false
-            progress = 0.0
-            stemPeaks = emptyMap()
-            stems.clear()
-            stems.addAll(buildActiveStems())
-            stems.forEach { st ->
-                NativePlayer.setMute(st.index, false)
-                NativePlayer.setSolo(st.index, false)
-                NativePlayer.setGain(st.index, st.volume)
+        if (isLoadingSong) return
+        isLoadingSong = true
+        loadedFolder = "Caricamento ${fullPath.substringAfterLast("/")}..."
+        scope.launch(Dispatchers.IO) {
+            val ok = NativePlayer.loadDir(fullPath)
+            val infoStr = if (ok) NativePlayer.getSongInfo() else ""
+            val dur = if (ok) NativePlayer.getDuration().toInt() else 0
+            val activeList = if (ok) buildActiveStems() else emptyList()
+            withContext(Dispatchers.Main) {
+                isLoadingSong = false
+                if (ok) {
+                    loadedFolder = "${fullPath.substringAfterLast("/")} (${String.format("%02d:%02d", dur / 60, dur % 60)})"
+                    songInfo = infoStr
+                    isPlaying = false
+                    progress = 0.0
+                    stemPeaks = emptyMap()
+                    stems.clear()
+                    stems.addAll(activeList)
+                    stems.forEach { st ->
+                        NativePlayer.setMute(st.index, false)
+                        NativePlayer.setSolo(st.index, false)
+                        NativePlayer.setGain(st.index, st.volume)
+                    }
+                    refreshAllWaveforms()
+                } else {
+                    loadedFolder = "Errore caricamento: $fullPath"
+                }
             }
-            refreshAllWaveforms()
-        } else {
-            loadedFolder = "Errore caricamento: $fullPath"
         }
     }
 
@@ -294,7 +310,7 @@ fun MainScreen(statusText: String) {
                 modifier = Modifier.align(Alignment.TopStart)
             ) {
                 Text(
-                    text = if (songInfo.isNotEmpty()) "Chord: \$currentChord  •  \$songInfo" else "Chord: \$currentChord",
+                    text = if (songInfo.isNotEmpty()) "Chord: $currentChord  •  $songInfo" else "Chord: $currentChord",
                     color = Color(0xFF58A6FF),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
@@ -308,6 +324,10 @@ fun MainScreen(statusText: String) {
                 fontSize = 11.sp,
                 modifier = Modifier.align(Alignment.BottomEnd)
             )
+        }
+
+        if (isLoadingSong) {
+            LinearProgressIndicator(color = Color(0xFF58A6FF), trackColor = PillDark, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp))
         }
 
         // 2. Barra Azioni Principali (START/STOP, LOOP A-B, RESET, APRI)
