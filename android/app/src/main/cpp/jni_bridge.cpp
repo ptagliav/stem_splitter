@@ -402,15 +402,10 @@ Java_com_ptagliav_stemsplit_NativePlayer_hasStem(JNIEnv *, jobject, jint stem) {
 
 extern "C" {
 #include "analyzer.h"
-#include "bass_pdf.h"
 #include "bass_mxml.h"
-#include "drum_pdf.h"
 #include "drum_mxml.h"
-#include "guitar_pdf.h"
 #include "guitar_mxml.h"
-#include "piano_pdf.h"
 #include "piano_mxml.h"
-#include "vocal_pdf.h"
 #include "vocal_mxml.h"
 }
 #include <sndfile.h>
@@ -431,12 +426,11 @@ Java_com_ptagliav_stemsplit_NativePlayer_exportScorePdf(
     const char *title = strrchr(folder, '/');
     title = title ? title + 1 : folder;
 
-    bool ok = false;
-    if (stem == 0) ok = drum_pdf_export(out, title);
-    else if (stem == 1) ok = bass_pdf_export(out, folder);
-    else if (stem == 3) ok = vocal_pdf_export(out, title);
-    else if (stem == 4) ok = guitar_pdf_export(out, folder, rhythmMode == JNI_TRUE);
-    else if (stem == 5) ok = piano_pdf_export(out, title, rhythmMode == JNI_TRUE);
+    bool ok = false; (void)stem; (void)out; (void)title; (void)folder; (void)rhythmMode;
+    
+    
+    
+    
 
     env->ReleaseStringUTFChars(jOutPath, out);
     return ok ? JNI_TRUE : JNI_FALSE;
@@ -483,7 +477,7 @@ Java_com_ptagliav_stemsplit_NativePlayer_renderMixWav(
     }
 
     const float *bufs[7] = {nullptr};
-    float gains[7] = {0f};
+    float gains[7] = {0.0f};
     for (int s = 0; s < 7; s++) {
         if (stemMask & (1 << s)) {
             bufs[s] = stem_store_get_buffer(s);

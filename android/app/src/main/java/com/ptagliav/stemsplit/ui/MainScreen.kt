@@ -294,7 +294,7 @@ fun MainScreen(statusText: String) {
                 modifier = Modifier.align(Alignment.TopStart)
             ) {
                 Text(
-                    text = if (songInfo.isNotEmpty()) "Chord: $currentChord  •  $songInfo" else "Chord: $currentChord",
+                    text = if (songInfo.isNotEmpty()) "Chord: \$currentChord  •  \$songInfo" else "Chord: \$currentChord",
                     color = Color(0xFF58A6FF),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,

@@ -131,7 +131,7 @@ fun ScoreSheetDialog(
                                 scope.launch(Dispatchers.IO) {
                                     val expDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "StemSplitExports").apply { mkdirs() }
                                     val outFile = File(expDir, "${stemName.lowercase()}_${System.currentTimeMillis() % 10000}.pdf")
-                                    val ok = NativePlayer.exportScorePdf(stemIndex, outFile.absolutePath, rhythmMode)
+                                    val ok = com.ptagliav.stemsplit.ScorePdfExporter.exportToPdf(outFile, stemName, stemName, stemIndex, scoreData)
                                     withContext(Dispatchers.Main) {
                                         exportBanner = if (ok) "Salvato PDF: Music/StemSplitExports/${outFile.name}" else "Errore export PDF"
                                     }
