@@ -62,23 +62,28 @@ static void get_model_filepath(const char *fname, char *out, size_t sz) {
   const char *home = g_get_home_dir();
   char cands[3][512];
   snprintf(cands[0], sizeof(cands[0]), "onnx_out/%s", fname);
-  snprintf(cands[1], sizeof(cands[1]), "%s/.local/share/stem_splitter/onnx_out/%s", home ? home : ".", fname);
-  snprintf(cands[2], sizeof(cands[2]), "%s/c-projects/stem_splitter/onnx_out/%s", home ? home : ".", fname);
+  snprintf(cands[1], sizeof(cands[1]),
+           "%s/.local/share/stem_splitter/onnx_out/%s", home ? home : ".",
+           fname);
+  snprintf(cands[2], sizeof(cands[2]),
+           "%s/c-projects/stem_splitter/onnx_out/%s", home ? home : ".", fname);
 
   for (int i = 0; i < 3; i++) {
     GStatBuf st;
-    if (g_stat(cands[i], &st) == 0 && S_ISREG(st.st_mode) && st.st_size > 1024) {
-      snprintf(out, sz, "%s", cands[i]);
+    if (g_stat(cands[i], &st) == 0 && S_ISREG(st.st_mode) &&
+        st.st_size > 1024) {
+      g_strlcpy(out, cands[i], sz);
       return;
     }
   }
   if (g_file_test("onnx_out", G_FILE_TEST_IS_DIR)) {
-    snprintf(out, sz, "%s", cands[0]);
+    g_strlcpy(out, cands[0], sz);
   } else {
     char dir[512];
-    snprintf(dir, sizeof(dir), "%s/.local/share/stem_splitter/onnx_out", home ? home : ".");
+    snprintf(dir, sizeof(dir), "%s/.local/share/stem_splitter/onnx_out",
+             home ? home : ".");
     g_mkdir_with_parents(dir, 0755);
-    snprintf(out, sz, "%s", cands[1]);
+    g_strlcpy(out, cands[1], sz);
   }
 }
 
@@ -358,14 +363,10 @@ static void on_close_win(GtkButton *b, gpointer user_data) {
   gtk_widget_hide(win);
 }
 bool models_ui_has_core_models(void) {
-  const char *sep_models[] = {"onnx_out/htdemucs_fp16weights.onnx",
-                              "onnx_out/htdemucs.onnx",
-                              "onnx_out/htdemucs_ft.onnx",
-                              "onnx_out/htdemucs_6s_fp16weights.onnx",
-                              "onnx_out/htdemucs_6s.onnx",
-                              NULL};
-  for (int i = 0; sep_models[i]; i++) {
-    if (get_file_size(sep_models[i]) > 1024)
+  for (int i = 0; i < 5 && i < NUM_MODELS; i++) {
+    char path[512];
+    get_model_filepath(MODELS[i].filename, path, sizeof(path));
+    if (get_file_size(path) > 1024)
       return true;
   }
   return false;
