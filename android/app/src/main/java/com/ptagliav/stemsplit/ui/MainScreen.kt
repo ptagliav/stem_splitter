@@ -37,12 +37,15 @@ data class StemState(
     val hasScore: Boolean = true
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainScreen(statusText: String) {
     var isPlaying by remember { mutableStateOf(false) }
     var isLoopEnabled by remember { mutableStateOf(false) }
     var tempoPct by remember { mutableFloatStateOf(1.0f) }
     var pitchSemi by remember { mutableFloatStateOf(0f) }
+    var masterVol by remember { mutableFloatStateOf(1.0f) }
+    var masterPeak by remember { mutableFloatStateOf(0f) }
     var progress by remember { mutableDoubleStateOf(0.0) }
     var currentChord by remember { mutableStateOf("--") }
     var songInfo by remember { mutableStateOf("") }
@@ -55,6 +58,10 @@ fun MainScreen(statusText: String) {
     var showLyrics by remember { mutableStateOf(false) }
     var showLibrary by remember { mutableStateOf(false) }
     var showExport by remember { mutableStateOf(false) }
+    var showAbout by remember { mutableStateOf(false) }
+    var showAbout by remember { mutableStateOf(false) }
+    var showAbout by remember { mutableStateOf(false) }
+    var showAbout by remember { mutableStateOf(false) }
     var isLoadingSong by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
@@ -129,7 +136,7 @@ fun MainScreen(statusText: String) {
                     songInfo = infoStr
                     isPlaying = false
                     progress = 0.0
-                    stemPeaks = emptyMap()
+                    stemPeaks = emptyMap(); masterPeak = 0f
                     stems.clear()
                     stems.addAll(activeList)
                     stems.forEach { st ->
@@ -189,6 +196,8 @@ fun MainScreen(statusText: String) {
                 pk[st.index] = maxOf(raw, prev)
             }
             stemPeaks = pk
+            val maxStemPk = pk.values.maxOrNull() ?: 0f
+            masterPeak = (maxStemPk * masterVol).coerceIn(0f, 1f)
             delay(40L)
         }
     }
@@ -234,6 +243,122 @@ fun MainScreen(statusText: String) {
             onSelectSong = { folder ->
                 showLibrary = false
                 openSplitSongFolder(folder)
+            }
+        )
+    }
+
+    if (showAbout) {
+        AlertDialog(
+            onDismissRequest = { showAbout = false },
+            containerColor = CardDark,
+            title = {
+                Text("Stem Split • v1.7.1", color = Color.White, fontWeight = FontWeight.Bold)
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Workstation multitraccia, separazione AI e trascrizione spartiti per Android & Desktop.",
+                        color = Color(0xFFC9D1D9),
+                        fontSize = 13.sp
+                    )
+                    HorizontalDivider(color = BorderInactive)
+                    Text("Autore: Paolo Tagliavini (ptagliav)", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Motore Audio & DSP: C/C++, miniaudio, SoundTouch, libsndfile", color = Color(0xFF8B949E), fontSize = 12.sp)
+                    Text("AI Separation & Pitch: ONNX Runtime, HTDemucs, Basic Pitch, Beat This!", color = Color(0xFF8B949E), fontSize = 12.sp)
+                    Text("Licenza: MIT Open Source", color = Color(0xFF58A6FF), fontSize = 12.sp)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showAbout = false }) {
+                    Text("CHIUDI", color = PlayGreen, fontWeight = FontWeight.Bold)
+                }
+            }
+        )
+    }
+
+    if (showAbout) {
+        AlertDialog(
+            onDismissRequest = { showAbout = false },
+            containerColor = CardDark,
+            title = {
+                Text("Stem Split • v1.7.1", color = Color.White, fontWeight = FontWeight.Bold)
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Workstation multitraccia, separazione AI e trascrizione spartiti per Android & Desktop.",
+                        color = Color(0xFFC9D1D9),
+                        fontSize = 13.sp
+                    )
+                    HorizontalDivider(color = BorderInactive)
+                    Text("Autore: Paolo Tagliavini (ptagliav)", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Motore Audio & DSP: C/C++, miniaudio, SoundTouch, libsndfile", color = Color(0xFF8B949E), fontSize = 12.sp)
+                    Text("AI Separation & Pitch: ONNX Runtime, HTDemucs, Basic Pitch, Beat This!", color = Color(0xFF8B949E), fontSize = 12.sp)
+                    Text("Licenza: MIT Open Source", color = Color(0xFF58A6FF), fontSize = 12.sp)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showAbout = false }) {
+                    Text("CHIUDI", color = PlayGreen, fontWeight = FontWeight.Bold)
+                }
+            }
+        )
+    }
+
+    if (showAbout) {
+        AlertDialog(
+            onDismissRequest = { showAbout = false },
+            containerColor = CardDark,
+            title = {
+                Text("Stem Split • v1.7.1", color = Color.White, fontWeight = FontWeight.Bold)
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Workstation multitraccia, separazione AI e trascrizione spartiti per Android & Desktop.",
+                        color = Color(0xFFC9D1D9),
+                        fontSize = 13.sp
+                    )
+                    HorizontalDivider(color = BorderInactive)
+                    Text("Autore: Paolo Tagliavini (ptagliav)", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Motore Audio & DSP: C/C++, miniaudio, SoundTouch, libsndfile", color = Color(0xFF8B949E), fontSize = 12.sp)
+                    Text("AI Separation & Pitch: ONNX Runtime, HTDemucs, Basic Pitch, Beat This!", color = Color(0xFF8B949E), fontSize = 12.sp)
+                    Text("Licenza: MIT Open Source", color = Color(0xFF58A6FF), fontSize = 12.sp)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showAbout = false }) {
+                    Text("CHIUDI", color = PlayGreen, fontWeight = FontWeight.Bold)
+                }
+            }
+        )
+    }
+
+    if (showAbout) {
+        AlertDialog(
+            onDismissRequest = { showAbout = false },
+            containerColor = CardDark,
+            title = {
+                Text("Stem Split • v1.7.1", color = Color.White, fontWeight = FontWeight.Bold)
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Workstation multitraccia, separazione AI e trascrizione spartiti per Android & Desktop.",
+                        color = Color(0xFFC9D1D9),
+                        fontSize = 13.sp
+                    )
+                    HorizontalDivider(color = BorderInactive)
+                    Text("Autore: Paolo Tagliavini (ptagliav)", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Motore Audio & DSP: C/C++, miniaudio, SoundTouch, libsndfile", color = Color(0xFF8B949E), fontSize = 12.sp)
+                    Text("AI Separation & Pitch: ONNX Runtime, HTDemucs, Basic Pitch, Beat This!", color = Color(0xFF8B949E), fontSize = 12.sp)
+                    Text("Licenza: MIT Open Source", color = Color(0xFF58A6FF), fontSize = 12.sp)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showAbout = false }) {
+                    Text("CHIUDI", color = PlayGreen, fontWeight = FontWeight.Bold)
+                }
             }
         )
     }
@@ -318,6 +443,50 @@ fun MainScreen(statusText: String) {
                 )
             }
 
+            Surface(
+                onClick = { showAbout = true },
+                color = CardDark.copy(alpha = 0.85f),
+                shape = CircleShape,
+                modifier = Modifier.align(Alignment.TopEnd).size(28.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text("i", color = Color(0xFF58A6FF), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+
+            Surface(
+                onClick = { showAbout = true },
+                color = CardDark.copy(alpha = 0.85f),
+                shape = CircleShape,
+                modifier = Modifier.align(Alignment.TopEnd).size(28.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text("i", color = Color(0xFF58A6FF), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+
+            Surface(
+                onClick = { showAbout = true },
+                color = CardDark.copy(alpha = 0.85f),
+                shape = CircleShape,
+                modifier = Modifier.align(Alignment.TopEnd).size(28.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text("i", color = Color(0xFF58A6FF), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+
+            Surface(
+                onClick = { showAbout = true },
+                color = CardDark.copy(alpha = 0.85f),
+                shape = CircleShape,
+                modifier = Modifier.align(Alignment.TopEnd).size(28.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text("i", color = Color(0xFF58A6FF), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+
             Text(
                 text = loadedFolder,
                 color = Color(0xFF8B949E),
@@ -342,7 +511,7 @@ fun MainScreen(statusText: String) {
                     if (isPlaying) {
                         NativePlayer.pause()
                         isPlaying = false
-                        stemPeaks = emptyMap()
+                        stemPeaks = emptyMap(); masterPeak = 0f
                     } else {
                         NativePlayer.play()
                         isPlaying = true
@@ -376,7 +545,7 @@ fun MainScreen(statusText: String) {
                     NativePlayer.stop()
                     NativePlayer.rewind()
                     isPlaying = false
-                    stemPeaks = emptyMap()
+                    stemPeaks = emptyMap(); masterPeak = 0f
                     progress = 0.0
                 },
                 color = PillDark,
@@ -505,6 +674,65 @@ fun MainScreen(statusText: String) {
                     SmallRoundBtn("+1") {
                         pitchSemi = (pitchSemi + 1f).coerceIn(-12f, 12f)
                         NativePlayer.setPitch(pitchSemi)
+                    }
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "Master: ${(masterVol * 100).toInt()}%",
+                        color = Color(0xFFC9D1D9),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp,
+                        modifier = Modifier.width(86.dp)
+                    )
+                    Slider(
+                        value = masterVol,
+                        onValueChange = {
+                            masterVol = it
+                            NativePlayer.setMasterGain(it)
+                        },
+                        valueRange = 0f..1.5f,
+                        colors = SliderDefaults.colors(
+                            thumbColor = PlayGreen,
+                            activeTrackColor = PlayGreen,
+                            inactiveTrackColor = PillDark
+                        ),
+                        track = { sliderState ->
+                            SliderDefaults.Track(
+                                sliderState = sliderState,
+                                modifier = Modifier.height(4.dp),
+                                colors = SliderDefaults.colors(
+                                    activeTrackColor = PlayGreen,
+                                    inactiveTrackColor = PillDark
+                                )
+                            )
+                        },
+                        modifier = Modifier.weight(0.60f).height(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    val numLeds = 12
+                    val scaledMaster = if (masterPeak > 0.001f) kotlin.math.sqrt(masterPeak.coerceIn(0f, 1f)) else 0f
+                    val activeLeds = (scaledMaster * numLeds * 1.15f).toInt().coerceIn(0, numLeds)
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(0.40f)
+                    ) {
+                        for (led in 0 until numLeds) {
+                            val lit = led < activeLeds
+                            val ledColor = when {
+                                !lit -> Color(0xFF21262D)
+                                led >= 10 -> Color(0xFFF85149)
+                                led >= 7 -> Color(0xFFD29922)
+                                else -> PlayGreen
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(8.dp)
+                                    .background(ledColor, RoundedCornerShape(2.dp))
+                            )
+                        }
                     }
                 }
             }
