@@ -42,6 +42,8 @@ data class StemState(
 fun MainScreen(statusText: String) {
     var isPlaying by remember { mutableStateOf(false) }
     var isLoopEnabled by remember { mutableStateOf(false) }
+    var loopStart by remember { mutableDoubleStateOf(0.0) }
+    var loopEnd by remember { mutableDoubleStateOf(1.0) }
     var tempoPct by remember { mutableFloatStateOf(1.0f) }
     var pitchSemi by remember { mutableFloatStateOf(0f) }
     var masterVol by remember { mutableFloatStateOf(1.0f) }
@@ -133,6 +135,11 @@ fun MainScreen(statusText: String) {
                     songInfo = infoStr
                     isPlaying = false
                     progress = 0.0
+                    isLoopEnabled = false
+                    loopStart = 0.0
+                    loopEnd = 1.0
+                    NativePlayer.setLoop(false)
+                    NativePlayer.setLoopBounds(0.0, 1.0)
                     stemPeaks = emptyMap(); masterPeak = 0f
                     stems.clear()
                     stems.addAll(activeList)
@@ -328,6 +335,21 @@ fun MainScreen(statusText: String) {
                     }
                 }
 
+                // Evidenziazione visiva Loop A-B sulla waveform
+                if (isLoopEnabled || loopStart > 0.001 || loopEnd < 0.999) {
+                    val ax = (loopStart * size.width).toFloat()
+                    val bx = (loopEnd * size.width).toFloat()
+                    if (bx > ax) {
+                        drawRect(
+                            color = Color(0xFF1F6FEB).copy(alpha = if (isLoopEnabled) 0.24f else 0.10f),
+                            topLeft = Offset(ax, 6f),
+                            size = androidx.compose.ui.geometry.Size(bx - ax, size.height - 12f)
+                        )
+                    }
+                    drawLine(PlayGreen, Offset(ax, 4f), Offset(ax, size.height - 4f), strokeWidth = 3f)
+                    drawLine(Color(0xFFD29922), Offset(bx, 4f), Offset(bx, size.height - 4f), strokeWidth = 3f)
+                }
+
                 // Cursore di riproduzione verticale
                 val cursorX = (progress * size.width).toFloat()
                 drawLine(
@@ -436,17 +458,53 @@ fun MainScreen(statusText: String) {
                 Text(if (isPlaying) "STOP" else "START", fontWeight = FontWeight.Bold)
             }
 
-            Surface(
-                onClick = {
-                    isLoopEnabled = !isLoopEnabled
-                    NativePlayer.setLoop(isLoopEnabled)
-                },
-                color = if (isLoopEnabled) Color(0xFF1F6FEB) else PillDark,
-                shape = RoundedCornerShape(10.dp),
-                modifier = Modifier.weight(1f).height(40.dp)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.weight(1.45f).height(40.dp)
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text("LOOP A-B", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Surface(
+                    onClick = {
+                        loopStart = progress.coerceIn(0.0, 0.99)
+                        if (loopEnd <= loopStart + 0.01) loopEnd = 1.0
+                        NativePlayer.setLoopBounds(loopStart, loopEnd)
+                    },
+                    color = PillDark,
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.weight(0.85f).fillMaxHeight()
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text("IN", color = PlayGreen, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                Surface(
+                    onClick = {
+                        isLoopEnabled = !isLoopEnabled
+                        NativePlayer.setLoopBounds(loopStart, loopEnd)
+                        NativePlayer.setLoop(isLoopEnabled)
+                    },
+                    color = if (isLoopEnabled) Color(0xFF1F6FEB) else PillDark,
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.weight(1.1f).fillMaxHeight()
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text("LOOP", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                Surface(
+                    onClick = {
+                        loopEnd = progress.coerceIn(0.01, 1.0)
+                        if (loopStart >= loopEnd - 0.01) loopStart = 0.0
+                        NativePlayer.setLoopBounds(loopStart, loopEnd)
+                        isLoopEnabled = true
+                        NativePlayer.setLoop(true)
+                    },
+                    color = PillDark,
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.weight(0.95f).fillMaxHeight()
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text("OUT", color = Color(0xFFD29922), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
 
