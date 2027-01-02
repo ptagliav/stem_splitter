@@ -18,6 +18,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 
 data class SplitSongItem(
@@ -32,12 +34,12 @@ private fun isValidSplitFolder(dir: File): Boolean {
     return File(dir, "drums.wav").isFile && File(dir, "bass.wav").isFile
 }
 
-private fun scanSplitSongs(rootDirs: List<File>): List<SplitSongItem> {
+private fun scanSplitSongs(rootDirs: List<Pair<File, Int>>): List<SplitSongItem> {
     val found = mutableListOf<SplitSongItem>()
     val seen = mutableSetOf<String>()
 
-    fun inspectDir(d: File, depth: Int) {
-        if (!d.exists() || !d.isDirectory || depth > 3) return
+    fun inspectDir(d: File, depth: Int, maxDepth: Int) {
+        if (!d.exists() || !d.isDirectory || depth > maxDepth) return
         val canon = d.absolutePath
         if (canon in seen) return
         if (isValidSplitFolder(d)) {
@@ -55,11 +57,14 @@ private fun scanSplitSongs(rootDirs: List<File>): List<SplitSongItem> {
             return
         }
         d.listFiles()?.forEach { sub ->
-            if (sub.isDirectory && !sub.name.startsWith(".")) inspectDir(sub, depth + 1)
+            val n = sub.name
+            if (sub.isDirectory && !n.startsWith(".") && n != "Android" && n != "StemSplitExports") {
+                inspectDir(sub, depth + 1, maxDepth)
+            }
         }
     }
 
-    rootDirs.forEach { inspectDir(it, 0) }
+    rootDirs.forEach { (dir, maxD) -> inspectDir(dir, 0, maxD) }
     return found.sortedBy { it.title.lowercase() }
 }
 
@@ -71,15 +76,22 @@ fun LibraryDialog(
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("stemsplit_prefs", android.content.Context.MODE_PRIVATE) }
     var customRoot by remember { mutableStateOf(prefs.getString("library_root", "") ?: "") }
+    var songs by remember { mutableStateOf<List<SplitSongItem>>(emptyList()) }
+    var isScanning by remember { mutableStateOf(true) }
 
-    val songs = remember(customRoot) {
-        val roots = mutableListOf(
-            File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "StemSplit"),
-            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC),
-            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
-        )
-        if (customRoot.isNotEmpty()) roots.add(0, File(customRoot))
-        scanSplitSongs(roots)
+    LaunchedEffect(customRoot) {
+        isScanning = true
+        val res = withContext(Dispatchers.IO) {
+            val roots = mutableListOf(
+                File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "StemSplit") to 2,
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC) to 2,
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS) to 1
+            )
+            if (customRoot.isNotEmpty()) roots.add(0, File(customRoot) to 2)
+            scanSplitSongs(roots)
+        }
+        songs = res
+        isScanning = false
     }
 
     val dirPicker = rememberLauncherForActivityResult(
@@ -103,14 +115,29 @@ fun LibraryDialog(
         containerColor = CardDark,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Text("Brani Splittati (${songs.size})", color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text(
+                    text = if (isScanning) "Brani Splittati..." else "Brani Splittati (${songs.size})",
+                    color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)
+                )
                 Surface(onClick = { dirPicker.launch(null) }, color = PillDark, shape = RoundedCornerShape(8.dp)) {
                     Text("+ CARTELLA", color = Color(0xFF58A6FF), fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
                 }
             }
         },
         text = {
-            if (songs.isEmpty()) {
+            if (isScanning) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp)
+                ) {
+                    CircularProgressIndicator(color = Color(0xFF58A6FF), modifier = Modifier.size(28.dp), strokeWidth = 3.dp)
+                    Column {
+                        Text("Attendere...", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Text("Scansione cartelle brani splittati in corso", color = Color(0xFF8B949E), fontSize = 12.sp)
+                    }
+                }
+            } else if (songs.isEmpty()) {
                 Text("Nessuna song splittata trovata. Usa AI SPLIT o aggiungi una cartella.", color = Color(0xFF8B949E), fontSize = 13.sp)
             } else {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.heightIn(max = 380.dp)) {
