@@ -22,7 +22,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        requestStoragePermissionIfNeeded()
+        window.decorView.postDelayed({ requestStoragePermissionIfNeeded() }, 450)
         val modelsDir = java.io.File(filesDir, "models").apply { mkdirs() }
         NativePlayer.setModelsDir(modelsDir.absolutePath)
         NativePlayer.init()
@@ -34,7 +34,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun requestStoragePermissionIfNeeded() {
+    private fun window.decorView.postDelayed({ requestStoragePermissionIfNeeded() }, 450) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             if (!Environment.isExternalStorageManager()) {
                 try {
