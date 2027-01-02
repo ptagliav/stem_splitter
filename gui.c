@@ -1,3 +1,4 @@
+#include <locale.h>
 #include "chord_grid_ui.h"
 #include "deck_ui.h"
 #include "dialogs_ui.h"
@@ -182,6 +183,7 @@ static void on_quit(GtkWidget *w, gpointer d) {
 
 int main(int argc, char **argv) {
   gtk_init(&argc, &argv);
+  setlocale(LC_NUMERIC, "C");
   i18n_init();
 
   GtkSettings *settings = gtk_settings_get_default();

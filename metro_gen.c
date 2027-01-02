@@ -1,3 +1,4 @@
+#include <glib.h>
 #include "analyzer.h"
 #ifndef __ANDROID__
 #include "dialogs_ui.h"
@@ -210,10 +211,16 @@ static bool metro_load_from_beats_file(const char *dir, float *out,
   double sec = 0.0;
   int is_down = 0;
 
-  while (fscanf(f, "%lf %d", &sec, &is_down) == 2 && n_raw < MAX_BEATS) {
-    raw_secs[n_raw] = sec;
-    raw_downs[n_raw] = is_down;
-    n_raw++;
+  char line[128];
+  while (fgets(line, sizeof(line), f) && n_raw < MAX_BEATS) {
+    char *endp = NULL;
+    sec = g_ascii_strtod(line, &endp);
+    if (endp && endp != line) {
+      is_down = (int)strtol(endp, NULL, 10);
+      raw_secs[n_raw] = sec;
+      raw_downs[n_raw] = is_down;
+      n_raw++;
+    }
   }
   fclose(f);
 
