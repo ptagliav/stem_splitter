@@ -153,9 +153,9 @@ static gboolean on_progress_tick(gpointer data) {
     return G_SOURCE_REMOVE;
   int idx = active_idx;
   if (idx >= 0 && idx < NUM_MODELS && prog_bar) {
-    char part_path[528];
-    snprintf(part_path, sizeof(part_path), "onnx_out/%s.part",
-             MODELS[idx].filename);
+    char final_path[512], part_path[528];
+    get_model_filepath(MODELS[idx].filename, final_path, sizeof(final_path));
+    snprintf(part_path, sizeof(part_path), "%s.part", final_path);
     gint64 cur = get_file_size(part_path);
     gint64 tot = (active_total_bytes > 0) ? active_total_bytes
                                           : MODELS[idx].approx_bytes;

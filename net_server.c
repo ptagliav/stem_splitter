@@ -223,7 +223,7 @@ static bool find_onnx_model(bool prefer_6s, char *out_path, size_t max_len) {
 #else
   const char *hm = getenv("HOME");
   if (hm)
-    snprintf(home_dir, sizeof(home_dir), "%s/.local/share/stem_splitter", hm);
+    snprintf(home_dir, sizeof(home_dir), "%s/.local/share/stem_splitter/onnx_out", hm);
 #endif
 
   const char *dirs[5] = {"./onnx_out", ".", "./models",
@@ -269,7 +269,7 @@ static void execute_split_worker(void) {
   const char *bin_name = "stem_splitter.exe";
 #else
   const char *tmp_base = "/tmp";
-  const char *bin_name = "./stem_splitter";
+  const char *bin_name = file_is_regular("./stem_splitter") ? "./stem_splitter" : "stem_splitter";
 #endif
 
   char work_dir[512], out_dir[1024], zip_path[1024];
