@@ -584,3 +584,22 @@ extern "C" JNIEXPORT jstring JNICALL
 Java_com_ptagliav_stemsplit_NativePlayer_getActiveFolder(JNIEnv *env, jobject) {
     return env->NewStringUTF(g_active_folder.c_str());
 }
+
+extern "C" JNIEXPORT jint JNICALL
+Java_com_ptagliav_stemsplit_NativePlayer_getTotalBeats(JNIEnv *, jobject) {
+    return (jint)metro_get_total_beats();
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_com_ptagliav_stemsplit_NativePlayer_getCurrentBeatIndex(JNIEnv *, jobject) {
+    size_t tot = player_get_total_frames();
+    int nb = metro_get_total_beats();
+    if (tot == 0 || nb <= 0) return -1;
+    return (jint)metro_get_beat_index((size_t)(player_get_progress() * tot));
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_ptagliav_stemsplit_NativePlayer_getBeatChord(JNIEnv *env, jobject, jint beatIdx) {
+    const char *c = metro_get_beat_chord((int)beatIdx);
+    return env->NewStringUTF(c ? c : "--");
+}

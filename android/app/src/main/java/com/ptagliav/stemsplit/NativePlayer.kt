@@ -47,6 +47,9 @@ object NativePlayer {
     external fun nudgeLyricsOffset(deltaSec: Double)
     external fun getSongInfo(): String
     external fun getActiveFolder(): String
+    external fun getTotalBeats(): Int
+    external fun getCurrentBeatIndex(): Int
+    external fun getBeatChord(beatIdx: Int): String
     external fun exportScorePdf(stem: Int, outPath: String, rhythmMode: Boolean): Boolean
     external fun exportScoreMxml(stem: Int, outPath: String, rhythmMode: Boolean): Boolean
     external fun renderMixWav(outWavPath: String, stemMask: Int): Boolean

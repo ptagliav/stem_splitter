@@ -60,6 +60,7 @@ fun MainScreen(statusText: String) {
     var showAiDialog by remember { mutableStateOf(false) }
     var scoreStem by remember { mutableStateOf<StemState?>(null) }
     var showLyrics by remember { mutableStateOf(false) }
+    var showChordGrid by remember { mutableStateOf(false) }
     var showLibrary by remember { mutableStateOf(false) }
     var showExport by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
@@ -226,6 +227,23 @@ fun MainScreen(statusText: String) {
         )
     }
 
+    if (showChordGrid) {
+        ChordGridDialog(
+            isPlaying = isPlaying,
+            onTogglePlay = {
+                if (isPlaying) {
+                    NativePlayer.pause()
+                    isPlaying = false
+                    stemPeaks = emptyMap(); masterPeak = 0f
+                } else {
+                    NativePlayer.play()
+                    isPlaying = true
+                }
+            },
+            onDismiss = { showChordGrid = false }
+        )
+    }
+
     if (showLyrics) {
         LyricsDialog(
             isPlaying = isPlaying,
@@ -389,8 +407,9 @@ fun MainScreen(statusText: String) {
                 )
             }
 
-            // Badge Accordo corrente in alto a sinistra
+            // Badge Accordo corrente in alto a sinistra (toccabile per aprire la Griglia Accordi)
             Surface(
+                onClick = { showChordGrid = true },
                 color = CardDark.copy(alpha = 0.85f),
                 shape = RoundedCornerShape(8.dp),
                 modifier = Modifier.align(Alignment.TopStart)
@@ -420,6 +439,10 @@ fun MainScreen(statusText: String) {
                     onDismissRequest = { showMenu = false },
                     containerColor = CardDark
                 ) {
+                    DropdownMenuItem(
+                        text = { Text("Griglia Accordi", color = Color(0xFFF2C726), fontSize = 14.sp, fontWeight = FontWeight.Bold) },
+                        onClick = { showMenu = false; showChordGrid = true }
+                    )
                     DropdownMenuItem(
                         text = { Text("Modifica Dati Brano", color = Color.White, fontSize = 14.sp) },
                         onClick = { showMenu = false; showEditMeta = true }
