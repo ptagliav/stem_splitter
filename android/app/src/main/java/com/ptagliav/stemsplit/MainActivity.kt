@@ -22,7 +22,6 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        window.decorView.postDelayed({ requestStoragePermissionIfNeeded() }, 450)
         val modelsDir = java.io.File(filesDir, "models").apply { mkdirs() }
         NativePlayer.setModelsDir(modelsDir.absolutePath)
         NativePlayer.init()
@@ -32,9 +31,10 @@ class MainActivity : ComponentActivity() {
                 MainScreen(statusText = "Audio Engine Ready")
             }
         }
+        window.decorView.postDelayed({ requestStoragePermissionIfNeeded() }, 450)
     }
 
-    private fun window.decorView.postDelayed({ requestStoragePermissionIfNeeded() }, 450) {
+    private fun requestStoragePermissionIfNeeded() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             if (!Environment.isExternalStorageManager()) {
                 try {
