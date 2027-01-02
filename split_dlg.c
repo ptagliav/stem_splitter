@@ -205,25 +205,31 @@ static bool resolve_model_path(char *out_path, size_t sz) {
   }
 
   const char *home = g_get_home_dir();
-  const char *fallbacks_6s[] = {"htdemucs_6s_fp16weights.onnx", "htdemucs_6s.onnx", NULL};
-  const char *fallbacks_4s[] = {"htdemucs_fp16weights.onnx", "htdemucs.onnx", "htdemucs_ft.onnx", NULL};
+  const char *fallbacks_6s[] = {"htdemucs_6s_fp16weights.onnx",
+                                "htdemucs_6s.onnx", NULL};
+  const char *fallbacks_4s[] = {"htdemucs_fp16weights.onnx", "htdemucs.onnx",
+                                "htdemucs_ft.onnx", NULL};
   const char **list = (stems_idx == 1) ? fallbacks_6s : fallbacks_4s;
   const char **other_list = (stems_idx == 1) ? fallbacks_4s : fallbacks_6s;
 
   const char *cands[10];
   int nc = 0;
   cands[nc++] = fname;
-  for (int i = 0; list[i]; i++) cands[nc++] = list[i];
-  for (int i = 0; other_list[i]; i++) cands[nc++] = other_list[i];
+  for (int i = 0; list[i]; i++)
+    cands[nc++] = list[i];
+  for (int i = 0; other_list[i]; i++)
+    cands[nc++] = other_list[i];
 
   char dirs[3][512];
   snprintf(dirs[0], sizeof(dirs[0]), "onnx_out");
-  snprintf(dirs[1], sizeof(dirs[1]), "%s/.local/share/stem_splitter/onnx_out", home ? home : ".");
-  snprintf(dirs[2], sizeof(dirs[2]), "%s/c-projects/stem_splitter/onnx_out", home ? home : ".");
+  snprintf(dirs[1], sizeof(dirs[1]), "%s/.local/share/stem_splitter/onnx_out",
+           home ? home : ".");
+  snprintf(dirs[2], sizeof(dirs[2]), "%s/c-projects/stem_splitter/onnx_out",
+           home ? home : ".");
 
   for (int d = 0; d < 3; d++) {
     for (int i = 0; i < nc; i++) {
-      char test_p[640];
+      char test_p[1024];
       snprintf(test_p, sizeof(test_p), "%s/%s", dirs[d], cands[i]);
       if (g_file_test(test_p, G_FILE_TEST_EXISTS)) {
         g_strlcpy(out_path, test_p, sz);
@@ -256,11 +262,13 @@ static void on_run(GtkButton *b, gpointer d) {
 #ifdef _WIN32
   char *argv[] = {"./stem_splitter.exe", model_path, file, last_out, NULL};
 #else
-  const char *bin = g_file_test("./stem_splitter", G_FILE_TEST_EXISTS) ? "./stem_splitter" : "stem_splitter";
+  const char *bin = g_file_test("./stem_splitter", G_FILE_TEST_EXISTS)
+                        ? "./stem_splitter"
+                        : "stem_splitter";
   char *argv[] = {(char *)bin, model_path, file, last_out, NULL};
 #endif
   gint out_fd = -1;
-  if (g_spawn_async_with_pipes(NULL, argv, NULL, G_SPAWN_DO_NOT_REAP_CHILD,
+  if (g_spawn_async_with_pipes(NULL, argv, NULL, (GSpawnFlags)(G_SPAWN_DO_NOT_REAP_CHILD | G_SPAWN_SEARCH_PATH),
                                NULL, NULL, &pid, NULL, &out_fd, NULL, NULL)) {
     paused = false;
     start_us = g_get_monotonic_time();
