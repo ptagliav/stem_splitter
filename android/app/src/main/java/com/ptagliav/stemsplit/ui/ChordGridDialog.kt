@@ -73,7 +73,7 @@ fun ChordGridDialog(isPlaying: Boolean, onTogglePlay: () -> Unit, onDismiss: () 
                         for (r in 0 until 3) {
                             val barIdx = curBar + (r - 1)
                             val isCurRow = (r == 1)
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth(0.72f).height(64.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth(0.80f).height(72.dp)) {
                                 Column(modifier = Modifier.width(96.dp)) {
                                     Text(rowNames[r], color = if (isCurRow) gold else Color(0xFF8B949E), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                     Text(if (barIdx in 0 until totalBars) "Battuta ${barIdx + 1}" else "--", color = if (isCurRow) Color.White else Color(0xFF6E7681), fontSize = 12.sp)
